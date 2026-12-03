@@ -75,6 +75,10 @@
           <button type="button" id="carStop" class="ghost">■ 멈춤</button>
         </div>
         <div id="carGo" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"></div>
+        <div class="row" style="gap:6px;align-items:center;margin-top:8px">
+          <span class="muted" id="carSrc" style="flex:1">지도에서 A를 끌어 실제 자리에 놓으면 그 위치에서 출발해요</span>
+          <button type="button" id="carAuto" class="ghost" hidden>신호 위치로</button>
+        </div>
         <div class="muted" id="carMsg" style="margin-top:8px">버튼을 누르면 5초 안에 차가 받아서 그 스테이션으로 가요. 키패드: 1~4 = S1~S4, '*' = 네모방 ↔ 신공학관 전환</div>
       </section>
 
@@ -146,6 +150,7 @@ const r1 = v => Math.round(v * 10) / 10;
 let room = { width: 5, height: 4, stations: {} };
 let live = { estimate: null, parts: [] };
 let car = null;            // 자동차 A (STATION_A)
+let dragCar = false;       // 지도에서 A를 끄는 중
 function updateIds() {   // 서버에 위치가 있거나 신호가 들어온 스테이션까지 포함
   const set = new Set(IDS);
   Object.keys(room.stations || {}).forEach(id => set.add(id));
@@ -239,11 +244,22 @@ function draw() {
       rp.forEach(([x, y], i) => { const [a, b] = px(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
       ctx.stroke(); ctx.setLineDash([]);
     }
+    if (car.roomPos.sig && !dragCar) {               // 직접 정한 위치를 쓰는 중이면 신호 추정 위치는 옅은 점선 원으로
+      const [sa, sb] = px(car.roomPos.sig.x, car.roomPos.sig.y);
+      ctx.strokeStyle = '#ffa94d88'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(sa, sb, 14, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#ffa94daa'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText('신호', sa, sb + 17);
+    }
     const [a, b] = px(car.roomPos.x, car.roomPos.y);
+    if (dragCar || car.roomPos.src === 'manual') {   // 끄는 중·직접 정한 위치: 흰 테두리
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(a, b, 30, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
     ctx.save(); ctx.translate(a, b);
     ctx.rotate({ N: 0, E: Math.PI / 2, S: Math.PI, W: -Math.PI / 2 }[car.heading] || 0);
     ctx.fillStyle = '#f76707'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-12, -16, 24, 32, 5) : ctx.rect(-12, -16, 24, 32);   // 차 가로 15 × 세로 20cm 비율 ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-12, -16, 24, 32, 5) : ctx.rect(-12, -16, 24, 32); ctx.fill(); ctx.stroke();   // 차 가로 15 × 세로 20cm 비율
     ctx.fillStyle = '#fcc419'; for (const [wx, wy] of [[-18, -12], [14, -12], [-18, 4], [14, 4]]) ctx.fillRect(wx, wy, 4, 9);
     if (car.heading) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(-7, -17); ctx.lineTo(7, -17); ctx.fill(); }
     ctx.restore();
@@ -349,6 +365,11 @@ function renderCar() {
   $('carSub').textContent = car.roomPos
     ? `들리는 스테이션 ${n}개${n < 3 ? ' · 3개 이상 들려야 정확해요' : ''}${car.dest && car.mode === 'room' ? ' · 목적지 ' + lab(car.dest) : ''}${car.route?.route && car.mode === 'room' ? ' · ' + car.route.route : ''}`
     : '차가 스테이션 신호를 못 듣고 있어요';
+  const src = car.roomPos?.src;
+  $('carSrc').textContent = src === 'manual' ? '📍 직접 정한 위치에서 출발해요 (A를 끌어 바꾸기)'
+    : src === 'arrive' ? '📍 지난 도착 지점에서 출발해요 (A를 끌어 바꾸기)'
+    : '지도에서 A를 끌어 실제 자리에 놓으면 그 위치에서 출발해요';
+  $('carAuto').hidden = !src;
   if (car.heading && document.activeElement !== $('carHead') && !$('carHead').dataset.touched) $('carHead').value = car.heading;
 }
 $('carHead').onchange = () => { $('carHead').dataset.touched = '1'; };
@@ -366,6 +387,17 @@ function carGo(n) {
   carCmd({ to: +n, heading: h }, `S${n}(으)로 보내는 중… 차가 받으면 출발해요 (차가 보는 쪽: ${$('carHead').selectedOptions[0].text})`);
 }
 $('carStop').onclick = () => carCmd({ stop: true }, '멈춤 명령을 보냈어요.');
+async function carPos(body, okText) {
+  try {
+    const res = await fetch('/car/pos', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Key': keyHeader() }, body: JSON.stringify(body) });
+    if (res.status === 401 || res.status === 403) { $('keyRow').hidden = false; $('carMsg').textContent = '차 위치를 바꾸려면 위 칸에 관리 키를 넣고 저장하세요.'; return; }
+    const d = await res.json();
+    if (d.car) car = d.car;
+    $('carMsg').textContent = d.error || okText;
+  } catch (e) { $('carMsg').textContent = '서버에 연결할 수 없어요.'; }
+  render();
+}
+$('carAuto').onclick = () => carPos({ auto: true }, '차 위치를 다시 스테이션 신호로 추정해요.');
 
 function keyHeader() { let key = ''; try { key = localStorage.getItem('dgu-key') || ''; } catch (e) {} return key; }
 async function auto(body) {
@@ -422,6 +454,9 @@ async function save() {
 // ---- 끌기 ----
 c.addEventListener('pointerdown', e => {
   const m = toM(e);
+  if (car && car.roomPos && car.state !== 'DRIVING' && Math.hypot(car.roomPos.x - m.x, car.roomPos.y - m.y) < 24 / S) {
+    dragCar = true; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; render(); return;   // 차 A 끌기
+  }
   let hit = null, bd = 22 / S;
   for (const id of IDS) {
     const s = room.stations[id]; if (!s) continue;
@@ -433,14 +468,27 @@ c.addEventListener('pointerdown', e => {
 });
 c.addEventListener('pointermove', e => {
   const m = toM(e);
+  if (dragCar) {
+    car.roomPos = { ...car.roomPos, x: r1(Math.min(Math.max(m.x, 0), room.width)), y: r1(Math.min(Math.max(m.y, 0), room.height)) };
+    draw(); return;
+  }
   if (!drag) {
-    const near = IDS.some(id => { const s = room.stations[id]; return s && Math.hypot(s.x - m.x, s.y - m.y) < 22 / S; });
+    const near = IDS.some(id => { const s = room.stations[id]; return s && Math.hypot(s.x - m.x, s.y - m.y) < 22 / S; })
+      || (car && car.roomPos && Math.hypot(car.roomPos.x - m.x, car.roomPos.y - m.y) < 24 / S);
     c.style.cursor = near ? 'grab' : 'crosshair'; return;
   }
   room.stations[drag] = { x: r1(Math.min(Math.max(m.x, 0), room.width)), y: r1(Math.min(Math.max(m.y, 0), room.height)) };
   draw(); renderSide();
 });
-const endDrag = () => { if (!drag) return; drag = null; c.style.cursor = 'grab'; save(); };
+const endDrag = () => {
+  if (dragCar) {
+    dragCar = false; c.style.cursor = 'grab';
+    const { x, y } = car.roomPos;
+    carPos({ x, y }, `차 위치를 (${x.toFixed(1)}, ${y.toFixed(1)}) m로 정했어요. 다음 출발은 여기서 해요.`);
+    return;
+  }
+  if (!drag) return; drag = null; c.style.cursor = 'grab'; save();
+};
 c.addEventListener('pointerup', endDrag);
 c.addEventListener('pointercancel', endDrag);
 
@@ -479,7 +527,7 @@ fetch('/room').then(r => r.json()).then(d => {
 if (typeof io !== 'undefined') io().on('update', d => {
   if (!d.room) return;
   live = { estimate: d.room.estimate, parts: d.room.parts || [] };
-  car = d.car || null;
+  if (!dragCar) car = d.car || null;
   if (!drag && !pending) room = { width: d.room.width, height: d.room.height, stations: d.room.stations };
   if (d.peers) { const prevAt = peers.last?.at; peers = d.peers; if (d.peers.last && d.peers.last.at !== prevAt) showLayout(d.peers.last); }
   render();
