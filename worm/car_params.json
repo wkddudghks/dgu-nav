@@ -1,0 +1,26 @@
+{
+  "_설명": "실제 차와 ㄷ자 장애물을 재서 넣는 값. 코코아팹 공식 자료에는 크기·속도 수치가 없어서 직접 재야 함. measured=false 인 값은 아직 추정값",
+  "car_length_cm": 20,
+  "car_width_cm": 15,
+  "speed_cm_s": 20,
+  "turn90_s": 0.9,
+  "trig_cm": 30,
+  "trap_width_cm": 50,
+  "trap_depth_cm": 70,
+  "measured": {
+    "car_length_cm": true,
+    "car_width_cm": true,
+    "speed_cm_s": false,
+    "turn90_s": false,
+    "trap_width_cm": false,
+    "trap_depth_cm": false
+  },
+  "randomize": {
+    "speed": 0.2,
+    "turn": 0.15,
+    "action_time": 0.1,
+    "sonar_noise_cm": 3,
+    "sonar_miss_prob": 0.05,
+    "sonar_spike_prob": 0.02
+  }
+}
