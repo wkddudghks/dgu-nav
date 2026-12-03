@@ -172,6 +172,13 @@ app.post('/carlog', canWrite, (req, res) => {
   const line = req.body?.line;
   if (!line || String(line).length > 200) return res.sendStatus(400);
   const row = parseCarLine(line);
+  // 네모방에서 도착하면 경로 끝 = 차 위치 (다음 출발점). 실패하면 위치를 모르니 신호 추정으로
+  const rp = car?.route?.roomPath;
+  if (car?.mode === 'room' && rp?.length) {
+    if (row.result === 'ARRIVED') { const [x, y] = rp[rp.length - 1]; carFixed = { x, y, src: 'arrive', at: Date.now() }; }
+    else carFixed = null;
+    car.roomPos = carRoomPosOrFixed(car.rssi);
+  }
   carlog.push(row);
   try { fs.writeFileSync(CARLOG_FILE, JSON.stringify(carlog, null, 1)); } catch (e) {}
   console.log('[로봇 기록]', row.mode, row.result, row.time + '초', '장애물', row.episodes);
@@ -328,6 +335,9 @@ function carNearest(rssi) {
 }
 // 차가 들은 신호(번호 → RSSI)로 네모방 안 차 위치 추정 (폰 위치 추정과 같은 방법)
 let carRoomSmooth = null;
+// 차 위치를 사람이 지도에서 정하거나(manual), 지난 주행이 도착한 지점(arrive)을 쓰면 신호 추정보다 우선
+//  → 다음 주행은 이 위치에서 출발. 주행이 실패(LOST·STOPPED)하면 지우고 다시 신호로 추정
+let carFixed = null;   // { x, y, src: 'manual' | 'arrive', at }
 // 차 위치는 "세기 차이"로 구함: 차 ESP32는 차체 안·낮은 곳에 있어서 신호가 모두 약하게(-75~-85dBm) 들림
 //  → 1m 기준값(-59)으로 거리를 바로 바꾸면 전부 4~11m가 나와 방 구석에 붙어 버림
 //  그래서 "모든 스테이션에 똑같이 더해진 손실(dB)"도 함께 찾아서, 스테이션끼리의 세기 차이에 가장 잘 맞는 점을 고름
@@ -366,6 +376,11 @@ function carRoomPos(rssi) {
   carRoomSmooth = carRoomSmooth ? { x: carRoomSmooth.x * 0.5 + best.x * 0.5, y: carRoomSmooth.y * 0.5 + best.y * 0.5 } : best;
   return { x: +carRoomSmooth.x.toFixed(2), y: +carRoomSmooth.y.toFixed(2), n: parts.length, offDb: carOffsetDb };
 }
+function carRoomPosOrFixed(rssi) {
+  const sig = carRoomPos(rssi);
+  if (!carFixed) return sig;
+  return { x: carFixed.x, y: carFixed.y, n: sig ? sig.n : 0, src: carFixed.src, sig: sig ? { x: sig.x, y: sig.y } : null };
+}
 function carUpdate(b) {
   let near = carNearest(b.rssi);
   // 차가 스테이션 신호를 못 들어도, 차가 비콘(123/123)을 쏘는 중이면 스테이션들이 잰 위치를 씀
@@ -374,7 +389,7 @@ function carUpdate(b) {
   car = { ...(car || {}), id: b.id || 'STATION_A', rssi: b.rssi || {}, heading: b.heading || car?.heading || null,
           state: b.state || car?.state || null, dest: 'dest' in b ? b.dest : (car?.dest ?? null), at: Date.now(),
           near: near ? near.sid : null, node: near ? map.stations[near.sid] : null,
-          mode: b.mode || car?.mode || 'map', roomPos: carRoomPos(b.rssi),
+          mode: b.mode || car?.mode || 'map', roomPos: carRoomPosOrFixed(b.rssi),
           avoid: b.avoid || car?.avoid || null, brainVer: Number.isInteger(b.brainVer) ? b.brainVer : (car?.brainVer ?? null) };
   // 키패드로 네모방 목적지를 고르면 바로 배치 고정, 주행 뒤 대기로 돌아오면 풀림
   if (car.mode === 'room' && /^STATION_\d\d$/.test(car.dest || '') && ['SELECT', 'FACING', 'ROUTING', 'DRIVING'].includes(car.state)) lockLayout(car.dest, '키패드');
@@ -441,6 +456,21 @@ app.post('/brain/config', canWrite, (req, res) => {
 
 // 네모방 화면의 버튼 → 차에 보낼 명령을 맡아 두었다가, 차가 다음 위치 보고(/car) 때 받아 감
 let carCmd = null;   // { go: "STATION_05", heading: "N" } | { stop: true }, at
+// 지도에서 A를 끌어 놓은 자리 = 차의 실제 위치 ({x, y}) / {auto: true} = 다시 신호로 추정
+app.post('/car/pos', canWrite, (req, res) => {
+  const b = req.body || {};
+  if (b.auto) carFixed = null;
+  else {
+    const x = +b.x, y = +b.y;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > room.width || y > room.height)
+      return res.status(400).json({ error: `위치는 방 안(0~${room.width}, 0~${room.height}m)이어야 해요` });
+    carFixed = { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, src: 'manual', at: Date.now() };
+  }
+  if (car) car.roomPos = carRoomPosOrFixed(car.rssi);
+  console.log(carFixed ? `[로봇·네모방] 차 위치 직접 지정: (${carFixed.x}, ${carFixed.y})m` : '[로봇·네모방] 차 위치: 다시 신호로 추정');
+  broadcast();
+  res.json({ ok: true, fixed: carFixed, car });
+});
 app.post('/car/go', canWrite, (req, res) => {
   const b = req.body || {};
   if (!car || Date.now() - car.at > CAR_STALE_MS) return res.status(409).json({ error: '차가 연결돼 있지 않아요 (차 ESP32 전원·와이파이 확인)' });
@@ -497,10 +527,10 @@ function roomRoute(b, res) {
   lockLayout(sid, '경로 요청');
   const r = planRoomRoute(from, target, b.heading, 0.15);   // 스테이션 15cm 앞에서 멈춤
   if (r.error) return res.status(400).json(r);
-  const warn = from.n < 3 ? `스테이션 ${from.n}개만 들려서 차 위치가 부정확할 수 있어요` : null;
+  const warn = !from.src && from.n < 3 ? `스테이션 ${from.n}개만 들려서 차 위치가 부정확할 수 있어요` : null;
   car.route = { to: sid, route: r.route, steps: r.steps, meters: r.meters, roomPath: r.path, endHeading: r.endHeading };
   car.dest = sid;
-  console.log(`[로봇·네모방] (${from.x}, ${from.y})m, ${b.heading} 방향 → ${label(sid)}: ${r.route || '이미 도착'} (${r.meters}m)${warn ? ' ⚠ ' + warn : ''}`);
+  console.log(`[로봇·네모방] (${from.x}, ${from.y})m${from.src ? (from.src === 'manual' ? ' (직접 지정)' : ' (지난 도착 지점)') : ''}, ${b.heading} 방향 → ${label(sid)}: ${r.route || '이미 도착'} (${r.meters}m)${warn ? ' ⚠ ' + warn : ''}`);
   broadcast();
   res.json({ ok: true, from, near: label(sid), warn, ...car.route });
 }
