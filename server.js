@@ -373,11 +373,11 @@ const BRAIN_PRESETS = {
   L: { name: '학습', desc: '커넥톰 + 시뮬레이션에서 배운 출력 연결 (현실에서 계속 학습 가능)' },
 };
 // ver는 서버가 새로 켜질 때마다 다른 수에서 시작 (Render 재배포로 brain.json이 지워져도 차가 옛 번호와 헷갈리지 않게)
-let brainCfg = { ver: Math.floor(Date.now() / 1000) % 900000 + 1, avoid: 'R', learnOn: true, at: Date.now(), ...Object.fromEntries(Object.entries(BRAIN_LIMITS).map(([k, v]) => [k, v[0]])) };
+let brainCfg = { ver: Math.floor(Date.now() / 1000) % 900000 + 1, avoid: 'R', learnOn: true, faceStart: true, at: Date.now(), ...Object.fromEntries(Object.entries(BRAIN_LIMITS).map(([k, v]) => [k, v[0]])) };
 try { brainCfg = { ...brainCfg, ...JSON.parse(fs.readFileSync(BRAIN_FILE, 'utf8')) }; } catch (e) {}
 function brainForCar() {
-  const { ver, avoid, learnOn, ...rest } = brainCfg;
-  const o = { bver: ver, avoid, learnOn: learnOn ? 1 : 0 };
+  const { ver, avoid, learnOn, faceStart, ...rest } = brainCfg;
+  const o = { bver: ver, avoid, learnOn: learnOn ? 1 : 0, faceStart: faceStart === false ? 0 : 1 };
   for (const k of Object.keys(BRAIN_LIMITS)) o[k] = rest[k];
   return o;
 }
@@ -396,6 +396,7 @@ app.post('/brain/config', canWrite, (req, res) => {
     next.avoid = b.avoid;
   }
   if ('learnOn' in b) next.learnOn = !!b.learnOn;
+  if ('faceStart' in b) next.faceStart = !!b.faceStart;
   for (const [k, [, lo, hi]] of Object.entries(BRAIN_LIMITS)) {
     if (!(k in b)) continue;
     const v = Math.round(+b[k]);
