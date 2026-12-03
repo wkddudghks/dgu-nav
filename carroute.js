@@ -91,7 +91,7 @@ function planRoute(map, from, to, heading, floor = 6) {
  *  stopShort: 스테이션 바로 앞에서 멈출 거리(m) — 스테이션에 부딪히지 않게
  *  우노 명령은 G<cm>(자이로 직진)와 제자리 회전 < > U
  */
-function planRoomRoute(from, to, heading, stopShort = 0.3) {
+function planRoomRoute(from, to, heading, stopShort = 0.15) {
   if (!DIRS[heading]) return { error: '방향은 N, E, S, W 중 하나' };
   const dx = to.x - from.x, dy = to.y - from.y;
   const MIN = 0.15;

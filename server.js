@@ -495,7 +495,7 @@ function roomRoute(b, res) {
   const from = car.roomPos;
   if (!from) return res.status(409).json({ error: '차가 들은 스테이션 신호가 없어요 (스테이션 전원 확인)' });
   lockLayout(sid, '경로 요청');
-  const r = planRoomRoute(from, target, b.heading, 0.3);
+  const r = planRoomRoute(from, target, b.heading, 0.15);   // 스테이션 15cm 앞에서 멈춤
   if (r.error) return res.status(400).json(r);
   const warn = from.n < 3 ? `스테이션 ${from.n}개만 들려서 차 위치가 부정확할 수 있어요` : null;
   car.route = { to: sid, route: r.route, steps: r.steps, meters: r.meters, roomPath: r.path, endHeading: r.endHeading };
