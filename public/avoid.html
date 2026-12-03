@@ -98,9 +98,10 @@
   </div>
 
   <section>
-    <h2>공통 · 학습</h2>
+    <h2>공통 · 도착 · 학습</h2>
     <div class="two">
-      <div style="--c:var(--axis)"><div id="f-C"></div></div>
+      <div style="--c:var(--axis)"><div id="f-C"></div>
+        <label class="toggle"><input type="checkbox" id="faceStart"> 도착하면 출발 전 방향으로 돌아서기 <span class="note">(자이로 MPU6050으로 누적 회전각을 0°로 되돌림 → 다음 출발 때 방향을 다시 안 정해도 됨)</span></label></div>
       <div style="--c:var(--L)">
         <label class="toggle"><input type="checkbox" id="learnOn"> 학습 모드(L)에서 현실 학습 켜기 <span class="note">(끄면 시뮬레이션에서 배운 값 그대로 시험)</span></label>
         <div class="carbox" style="margin-top:14px">
@@ -143,7 +144,7 @@ const FIELDS = {
        ['stuckMs', '갇힘 판정 시간', 'ms', 500, '앞 거리가 이만큼 그대로면 규칙으로 탈출'] ],
   C: [ ['trigCm', '대응 시작 거리', 'cm', 1, '앞이 이보다 가까우면 장애물 대응 시작 (모든 방식 공통)'] ],
 };
-let st = null, form = {}, avoid = 'R', learnOn = true;
+let st = null, form = {}, avoid = 'R', learnOn = true, faceStart = true;
 
 function keyHeader() { try { return localStorage.getItem('dgu-key') || ''; } catch (e) { return ''; } }
 
@@ -166,13 +167,14 @@ function buildFields() {
     `<button class="mode" data-m="${m}" style="--c:${MODE_C[m]}"><b><span class="dot"></span>${p.name}</b><span>${p.desc}</span></button>`).join('');
   document.querySelectorAll('.mode').forEach(b => b.onclick = () => { avoid = b.dataset.m; render(); });
   $('learnOn').onchange = e => { learnOn = e.target.checked; render(); };
+  $('faceStart').onchange = e => { faceStart = e.target.checked; render(); };
 }
 
 function loadForm() {
   for (const k of Object.keys(st.limits)) form[k] = st.cfg[k];
-  avoid = st.cfg.avoid; learnOn = st.cfg.learnOn;
+  avoid = st.cfg.avoid; learnOn = st.cfg.learnOn; faceStart = st.cfg.faceStart !== false;
   for (const k of Object.keys(st.limits)) { if ($('n-' + k)) { $('n-' + k).value = form[k]; $('r-' + k).value = form[k]; } }
-  $('learnOn').checked = learnOn;
+  $('learnOn').checked = learnOn; $('faceStart').checked = faceStart;
 }
 
 const cm = ms => Math.round(SPEED * ms / 1000);
@@ -188,7 +190,7 @@ function render() {
     .map(s => `<span>${s}</span>`).join('');
   $('seq-H').innerHTML = [`${form.safeCm}cm 안쪽 → 후진 ${form.ruleBack}ms`, `${(form.stuckMs / 1000).toFixed(1)}초 갇힘 → 규칙 탈출`, '그 밖엔 커넥톰']
     .map(s => `<span>${s}</span>`).join('');
-  const dirty = avoid !== st.cfg.avoid || learnOn !== st.cfg.learnOn || Object.keys(st.limits).some(k => form[k] !== st.cfg[k]);
+  const dirty = avoid !== st.cfg.avoid || learnOn !== st.cfg.learnOn || faceStart !== (st.cfg.faceStart !== false) || Object.keys(st.limits).some(k => form[k] !== st.cfg[k]);
   $('save').disabled = !dirty;
   if (form.safeCm > form.trigCm) { $('msg').textContent = '병합 안전 거리는 대응 시작 거리보다 작아야 해요'; $('msg').className = 'err'; $('save').disabled = true; }
   else if (dirty) { $('msg').textContent = '바꾼 값이 있어요 (노란 칸)'; $('msg').className = ''; }
@@ -222,7 +224,7 @@ async function save(body) {
   st = j; loadForm(); render(); renderStatus();
   $('msg').textContent = `저장했어요 (설정 #${st.cfg.ver}) — 차가 받아 가면 위에 "적용 완료"가 떠요`;
 }
-$('save').onclick = () => save({ avoid, learnOn, ...form });
+$('save').onclick = () => save({ avoid, learnOn, faceStart, ...form });
 $('reset').onclick = () => {
   for (const k of Object.keys(st.limits)) { form[k] = st.limits[k][0]; $('n-' + k).value = form[k]; $('r-' + k).value = form[k]; }
   render();
