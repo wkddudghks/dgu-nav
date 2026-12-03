@@ -328,16 +328,43 @@ function carNearest(rssi) {
 }
 // 차가 들은 신호(번호 → RSSI)로 네모방 안 차 위치 추정 (폰 위치 추정과 같은 방법)
 let carRoomSmooth = null;
+// 차 위치는 "세기 차이"로 구함: 차 ESP32는 차체 안·낮은 곳에 있어서 신호가 모두 약하게(-75~-85dBm) 들림
+//  → 1m 기준값(-59)으로 거리를 바로 바꾸면 전부 4~11m가 나와 방 구석에 붙어 버림
+//  그래서 "모든 스테이션에 똑같이 더해진 손실(dB)"도 함께 찾아서, 스테이션끼리의 세기 차이에 가장 잘 맞는 점을 고름
+let carOffsetDb = 0;
+function carRoomFit(st) {
+  const parts = [];
+  for (const [id, s] of Object.entries(room.stations)) if (st[id] != null) parts.push({ id, rssi: st[id], x: s.x, y: s.y });
+  if (!parts.length) return { best: null, parts };
+  if (parts.length === 1) return { best: { x: parts[0].x, y: parts[0].y }, parts };
+  let best = null, bestErr = Infinity, bestOff = 0;
+  const STEP = 0.1;
+  for (let off = -6; off <= 30; off += 1) {
+    const ds = parts.map(p => rssiToMeters(p.rssi + off));
+    for (let x = 0; x <= room.width + 1e-9; x += STEP)
+      for (let y = 0; y <= room.height + 1e-9; y += STEP) {
+        let err = 0;
+        for (let i = 0; i < parts.length; i++) {
+          const diff = Math.hypot(x - parts[i].x, y - parts[i].y) - ds[i];
+          err += diff * diff / Math.max(ds[i], 0.3) ** 2;
+        }
+        if (err < bestErr) { bestErr = err; best = { x, y }; bestOff = off; }
+      }
+  }
+  carOffsetDb = bestOff;
+  parts.forEach(p => { p.d = +rssiToMeters(p.rssi + bestOff).toFixed(2); });
+  return { best, parts };
+}
 function carRoomPos(rssi) {
   const st = {};
   for (const [k, r] of Object.entries(rssi || {})) {
     const sid = /^\d+$/.test(k) ? `STATION_${String(+k).padStart(2, '0')}` : k;
     if (room.stations[sid] && typeof r === 'number' && r >= -95) st[sid] = r;
   }
-  const { best, parts } = roomFit(st);
+  const { best, parts } = carRoomFit(st);
   if (!best) { carRoomSmooth = null; return null; }
   carRoomSmooth = carRoomSmooth ? { x: carRoomSmooth.x * 0.5 + best.x * 0.5, y: carRoomSmooth.y * 0.5 + best.y * 0.5 } : best;
-  return { x: +carRoomSmooth.x.toFixed(2), y: +carRoomSmooth.y.toFixed(2), n: parts.length };
+  return { x: +carRoomSmooth.x.toFixed(2), y: +carRoomSmooth.y.toFixed(2), n: parts.length, offDb: carOffsetDb };
 }
 function carUpdate(b) {
   let near = carNearest(b.rssi);
