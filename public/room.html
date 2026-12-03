@@ -259,12 +259,14 @@ function draw() {
       ctx.beginPath(); ctx.arc(a, b, 26, 0, 7); ctx.stroke();
       ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(a, b, 32, 0, 7); ctx.stroke();
     }
-    const on = live.parts.some(p => p.id === id);
-    ctx.fillStyle = on ? colorOf(id) : '#4a5060';
+    const on = live.parts.some(p => p.id === id);                       // 폰(123/123) 신호를 재는 중
+    const carHears = !!(car && car.rssi && car.rssi[String(+id.slice(8))] != null);   // 차가 이 스테이션 신호를 듣는 중
+    ctx.fillStyle = on || carHears ? colorOf(id) : '#4a5060';
+    ctx.globalAlpha = on || !carHears ? 1 : 0.6;                          // 차만 들으면 살짝 옅게
     ctx.strokeStyle = drag === id ? '#fff' : '#15171d'; ctx.lineWidth = drag === id ? 3 : 2;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(a - 13, b - 13, 26, 26, 6) : ctx.rect(a - 13, b - 13, 26, 26); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(a - 13, b - 13, 26, 26, 6) : ctx.rect(a - 13, b - 13, 26, 26); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
     ctx.fillStyle = '#15171d'; ctx.font = '700 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = on ? '#15171d' : '#c9cfdb';
+    ctx.fillStyle = on || carHears ? '#15171d' : '#c9cfdb';
     ctx.fillText(lab(id), a, b + 1);
     if (drag === id) {
       const t = `(${s.x.toFixed(1)}, ${s.y.toFixed(1)})`;
