@@ -243,7 +243,7 @@ function draw() {
     ctx.save(); ctx.translate(a, b);
     ctx.rotate({ N: 0, E: Math.PI / 2, S: Math.PI, W: -Math.PI / 2 }[car.heading] || 0);
     ctx.fillStyle = '#f76707'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-14, -16, 28, 32, 5) : ctx.rect(-14, -16, 28, 32); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-12, -16, 24, 32, 5) : ctx.rect(-12, -16, 24, 32);   // 차 가로 15 × 세로 20cm 비율 ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fcc419'; for (const [wx, wy] of [[-18, -12], [14, -12], [-18, 4], [14, 4]]) ctx.fillRect(wx, wy, 4, 9);
     if (car.heading) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(-7, -17); ctx.lineTo(7, -17); ctx.fill(); }
     ctx.restore();

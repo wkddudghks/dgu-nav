@@ -1,10 +1,12 @@
 // 화면 선택 막대: 모든 페이지 맨 위에 붙음 (<script src="/nav.js"></script>)
-//  네모방(방 위치 측정) · 신공학관 지도 · 로봇 실험 결과
+//  네모방(방 위치 측정) · 신공학관 지도 · 로봇 실험 결과 · 커넥톰 비교 · 장애물 대응 설정
 (function () {
   const PAGES = [
     { href: '/room.html',    match: ['/', '/room.html'], label: '네모방', sub: '방 위치 측정' },
     { href: '/index.html',   match: ['/index.html'],     label: '신공학관 지도', sub: '6층 길찾기' },
     { href: '/results.html', match: ['/results.html'],   label: '실험 결과', sub: '로봇 주행 기록' },
+    { href: '/brain.html',   match: ['/brain.html'],     label: '커넥톰 비교', sub: '시뮬레이션 결과' },
+    { href: '/avoid.html',   match: ['/avoid.html'],     label: '장애물 설정', sub: '기존·커넥톰·병합' },
   ];
   const here = location.pathname;
   const css = `

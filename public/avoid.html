@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>장애물 대응 설정</title>
+<style>
+  :root { --bg:#15171d; --panel:#1f222b; --line:#2b2f3a; --axis:#4a5060; --text:#dde1ea; --muted:#8a92a3;
+          --R:#339af0; --W:#f06595; --H:#9775fa; --L:#e8590c; --ok:#51cf66; --warn:#fcc419; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; padding:16px; }
+  .wrap { max-width:980px; margin:0 auto; display:grid; gap:14px; }
+  h1 { font-size:20px; margin:0; border-left:4px solid var(--H); padding-left:8px; }
+  p.lead { color:var(--muted); font-size:14px; margin:6px 0 0; line-height:1.6; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { font-size:15px; margin:0 0 4px; display:flex; align-items:center; gap:8px; }
+  .sub { color:var(--muted); font-size:12.5px; margin:0 0 12px; line-height:1.5; }
+  .status { display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:13.5px; }
+  .pill { padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:#171920; white-space:nowrap; }
+  .pill.ok { border-color:var(--ok); color:var(--ok); }
+  .pill.warn { border-color:var(--warn); color:var(--warn); }
+  .modes { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+  @media (max-width: 720px) { .modes { grid-template-columns: 1fr 1fr; } }
+  .mode { text-align:left; background:#171920; border:2px solid var(--line); border-radius:10px; padding:12px; color:var(--text); cursor:pointer; font:inherit; }
+  .mode b { display:block; font-size:15px; margin-bottom:4px; }
+  .mode span { color:var(--muted); font-size:12px; line-height:1.45; }
+  .mode.on { border-color:var(--c); background:color-mix(in srgb, var(--c) 14%, #171920); }
+  .mode .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--c); margin-right:6px; }
+  .panels { display:grid; grid-template-columns: repeat(3, 1fr); gap:14px; }
+  @media (max-width: 860px) { .panels { grid-template-columns: 1fr; } }
+  .panel { border-top:3px solid var(--c); }
+  .panel.dim { opacity:.55; }
+  .panel.dim:hover { opacity:1; }
+  .tag { font-size:11px; font-weight:600; padding:2px 7px; border-radius:999px; background:var(--c); color:#fff; }
+  .field { display:grid; grid-template-columns: 1fr 92px; align-items:center; gap:4px 10px; margin:10px 0; }
+  .field label { font-size:13px; }
+  .field small { grid-column: 1 / -1; color:var(--muted); font-size:11.5px; }
+  .field input[type=number] { width:100%; background:#101218; color:var(--text); border:1px solid var(--axis); border-radius:6px; padding:6px 8px; font:inherit; font-size:14px; text-align:right; font-variant-numeric: tabular-nums; }
+  .field input[type=range] { grid-column: 1 / -1; width:100%; accent-color: var(--c); }
+  .field input.changed { border-color:var(--warn); }
+  .seq { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .seq span { font-size:12px; padding:4px 8px; border-radius:6px; background:#101218; border:1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button.main { background:var(--H); color:#fff; border:0; border-radius:8px; padding:10px 18px; font:inherit; font-weight:700; cursor:pointer; }
+  button.main:disabled { opacity:.5; cursor:default; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--axis); border-radius:8px; padding:9px 14px; font:inherit; cursor:pointer; }
+  #msg { font-size:13px; color:var(--muted); }
+  #msg.err { color:#ff6b6b; }
+  #keyRow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  #keyRow[hidden] { display:none; }
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } }
+  #keyRow input { background:#101218; color:var(--text); border:1px solid var(--axis); border-radius:6px; padding:7px 9px; font:inherit; }
+  .toggle { display:flex; gap:8px; align-items:center; font-size:13px; margin-top:10px; }
+  .note { color:var(--muted); font-size:12px; line-height:1.6; margin:0; }
+  .carbox { display:flex; gap:14px; align-items:center; }
+  .carbox svg { flex:none; }
+</style>
+</head>
+<body>
+<script src="/nav.js"></script>
+<div class="wrap">
+  <div>
+    <h1>장애물 대응 설정</h1>
+    <p class="lead">길찾기·주행은 그대로 두고, <b>앞 초음파가 막혔을 때</b> 어떻게 피할지 고르고 값을 바꿔요.
+      저장하면 차가 다음 위치 보고(5초 이내) 때 받아서 적용해요. 주행 중이면 멈춘 뒤 적용돼요.</p>
+  </div>
+
+  <section>
+    <div class="status" id="status"><span class="pill">불러오는 중…</span></div>
+  </section>
+
+  <section>
+    <h2>대응 방식</h2>
+    <p class="sub">차가 실제로 쓸 방식 하나를 골라요.</p>
+    <div class="modes" id="modes"></div>
+  </section>
+
+  <div class="panels">
+    <section class="panel" data-m="R" style="--c:var(--R)">
+      <h2>기존 (규칙) <span class="tag">R</span></h2>
+      <p class="sub">물러남 → 넓은 쪽으로 돌기 → 앞으로 → 원래 방향 복귀. 병합 모드의 탈출에도 이 값을 써요.</p>
+      <div id="f-R"></div>
+      <div class="seq" id="seq-R"></div>
+    </section>
+    <section class="panel" data-m="W" style="--c:var(--W)">
+      <h2>커넥톰 <span class="tag">W</span></h2>
+      <p class="sub">코 감각뉴런 자극 → 397개 뉴런 → 왼쪽/오른쪽 근육 합으로 동작을 고름. 학습 모드도 이 커넥톰을 써요.</p>
+      <div id="f-W"></div>
+      <div class="seq" id="seq-W"></div>
+    </section>
+    <section class="panel" data-m="H" style="--c:var(--H)">
+      <h2>병합 <span class="tag">H</span></h2>
+      <p class="sub">평소엔 커넥톰이 고르고, 너무 가까우면 먼저 물러나며, 오래 갇히면 규칙으로 탈출해요.</p>
+      <div id="f-H"></div>
+      <div class="seq" id="seq-H"></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>공통 · 학습</h2>
+    <div class="two">
+      <div style="--c:var(--axis)"><div id="f-C"></div></div>
+      <div style="--c:var(--L)">
+        <label class="toggle"><input type="checkbox" id="learnOn"> 학습 모드(L)에서 현실 학습 켜기 <span class="note">(끄면 시뮬레이션에서 배운 값 그대로 시험)</span></label>
+        <div class="carbox" style="margin-top:14px">
+          <svg width="86" height="80" viewBox="0 0 86 80" aria-label="차 크기 가로 15cm, 세로 20cm">
+            <rect x="6" y="10" width="42" height="56" rx="6" fill="none" stroke="#8a92a3" stroke-width="2"/>
+            <path d="M27 2 L21 10 H33 Z" fill="#8a92a3"/>
+            <text x="27" y="78" text-anchor="middle" font-size="11" fill="#8a92a3">15cm</text>
+            <text x="54" y="42" font-size="11" fill="#8a92a3">20cm</text>
+          </svg>
+          <p class="note">차 크기 가로 15cm × 세로 20cm. 아래 거리 예상은 속도 <span id="spd">20</span>cm/s,
+            90° 회전 <span id="t90">0.9</span>초 기준이에요 (TEST SPEED, TEST GYRO로 잰 값으로 바꾸면 더 정확).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="bar">
+      <button class="main" id="save">저장해서 차에 보내기</button>
+      <button class="ghost" id="reset">기본값으로</button>
+      <span id="msg"></span>
+    </div>
+    <div id="keyRow" hidden style="margin-top:12px">
+      기기 키가 필요해요: <input id="key" type="password" placeholder="DEVICE_KEY" autocomplete="off">
+      <button class="ghost" id="keySave">키 저장 후 다시 저장</button>
+    </div>
+  </section>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const SPEED = 20, T90 = 0.9;          // 차 속도 cm/s, 90° 회전 초 (car_params.json 추정값)
+const MODE_C = { R: 'var(--R)', W: 'var(--W)', H: 'var(--H)', L: 'var(--L)' };
+const FIELDS = {
+  R: [ ['ruleBack', '물러나는 시간', 'ms', 50], ['ruleTurn', '비켜 도는 시간', 'ms', 50], ['ruleFwd', '앞으로 가는 시간', 'ms', 50] ],
+  W: [ ['wormThr', '발화 문턱', '', 1, '작을수록 뉴런이 잘 켜져서 더 예민하게 반응 (원본 30)'],
+       ['wormTurn', '회전 시간', 'ms', 50], ['wormMove', '전진·후진 시간', 'ms', 50], ['wormHold', '동작 뒤 멈춤', 'ms', 50] ],
+  H: [ ['safeCm', '안전 거리', 'cm', 1, '앞이 이보다 가까우면 커넥톰 전에 먼저 물러남'],
+       ['stuckMs', '갇힘 판정 시간', 'ms', 500, '앞 거리가 이만큼 그대로면 규칙으로 탈출'] ],
+  C: [ ['trigCm', '대응 시작 거리', 'cm', 1, '앞이 이보다 가까우면 장애물 대응 시작 (모든 방식 공통)'] ],
+};
+let st = null, form = {}, avoid = 'R', learnOn = true;
+
+function keyHeader() { try { return localStorage.getItem('dgu-key') || ''; } catch (e) { return ''; } }
+
+function buildFields() {
+  for (const [grp, list] of Object.entries(FIELDS)) {
+    $('f-' + grp).innerHTML = list.map(([k, lab, unit, step, help]) => {
+      const [, lo, hi] = st.limits[k];
+      return `<div class="field"><label for="n-${k}">${lab}${unit ? ` <span class="note">(${unit})</span>` : ''}</label>
+        <input type="number" id="n-${k}" min="${lo}" max="${hi}" step="${step}">
+        <input type="range" id="r-${k}" min="${lo}" max="${hi}" step="${step}" aria-label="${lab}">
+        ${help ? `<small>${help}</small>` : ''}</div>`;
+    }).join('');
+    for (const [k] of list) {
+      const sync = v => { form[k] = Math.round(+v); $('n-' + k).value = form[k]; $('r-' + k).value = form[k]; render(); };
+      $('n-' + k).oninput = e => sync(e.target.value);
+      $('r-' + k).oninput = e => sync(e.target.value);
+    }
+  }
+  $('modes').innerHTML = Object.entries(st.presets).map(([m, p]) =>
+    `<button class="mode" data-m="${m}" style="--c:${MODE_C[m]}"><b><span class="dot"></span>${p.name}</b><span>${p.desc}</span></button>`).join('');
+  document.querySelectorAll('.mode').forEach(b => b.onclick = () => { avoid = b.dataset.m; render(); });
+  $('learnOn').onchange = e => { learnOn = e.target.checked; render(); };
+}
+
+function loadForm() {
+  for (const k of Object.keys(st.limits)) form[k] = st.cfg[k];
+  avoid = st.cfg.avoid; learnOn = st.cfg.learnOn;
+  for (const k of Object.keys(st.limits)) { if ($('n-' + k)) { $('n-' + k).value = form[k]; $('r-' + k).value = form[k]; } }
+  $('learnOn').checked = learnOn;
+}
+
+const cm = ms => Math.round(SPEED * ms / 1000);
+const deg = ms => Math.round(90 * ms / 1000 / T90);
+function render() {
+  document.querySelectorAll('.mode').forEach(b => b.classList.toggle('on', b.dataset.m === avoid));
+  const uses = { R: ['R'], W: ['W'], H: ['H', 'W', 'R'], L: ['W'] }[avoid];
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('dim', !uses.includes(p.dataset.m)));
+  for (const k of Object.keys(st.limits)) { const n = $('n-' + k); if (n) n.classList.toggle('changed', form[k] !== st.cfg[k]); }
+  $('seq-R').innerHTML = [`후진 ${form.ruleBack}ms ≈ ${cm(form.ruleBack)}cm`, `회전 ${form.ruleTurn}ms ≈ ${deg(form.ruleTurn)}°`, `전진 ${form.ruleFwd}ms ≈ ${cm(form.ruleFwd)}cm`, '방향 복귀']
+    .map(s => `<span>${s}</span>`).join('→');
+  $('seq-W').innerHTML = [`회전 ${form.wormTurn}ms ≈ ${deg(form.wormTurn)}°`, `전진/후진 ${form.wormMove}ms ≈ ${cm(form.wormMove)}cm`, `멈춤 ${form.wormHold}ms`]
+    .map(s => `<span>${s}</span>`).join('');
+  $('seq-H').innerHTML = [`${form.safeCm}cm 안쪽 → 후진 ${form.ruleBack}ms`, `${(form.stuckMs / 1000).toFixed(1)}초 갇힘 → 규칙 탈출`, '그 밖엔 커넥톰']
+    .map(s => `<span>${s}</span>`).join('');
+  const dirty = avoid !== st.cfg.avoid || learnOn !== st.cfg.learnOn || Object.keys(st.limits).some(k => form[k] !== st.cfg[k]);
+  $('save').disabled = !dirty;
+  if (form.safeCm > form.trigCm) { $('msg').textContent = '병합 안전 거리는 대응 시작 거리보다 작아야 해요'; $('msg').className = 'err'; $('save').disabled = true; }
+  else if (dirty) { $('msg').textContent = '바꾼 값이 있어요 (노란 칸)'; $('msg').className = ''; }
+}
+
+function renderStatus() {
+  const c = st.car, cfgName = st.presets[st.cfg.avoid].name;
+  const time = new Date(st.cfg.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  let html = `<span class="pill">서버 설정 #${st.cfg.ver} · ${cfgName} · ${time} 저장</span>`;
+  if (!c) html += `<span class="pill warn">차 연결 안 됨 — 차 ESP32를 켜면 자동으로 받아 가요</span>`;
+  else {
+    const carName = c.avoid ? (st.presets[c.avoid]?.name || c.avoid) : '알 수 없음';
+    html += c.applied ? `<span class="pill ok">차 적용 완료 · 지금 ${carName}</span>`
+      : `<span class="pill warn">차 적용 대기${c.state === 'DRIVING' ? ' (주행 중 → 멈추면 적용)' : ' (5초 안에 적용)'} · 지금 ${carName}</span>`;
+    if (c.brainVer == null) html += `<span class="pill warn">차 펌웨어가 옛 버전이면 설정을 못 받아요 (car_nav.ino 새로 업로드)</span>`;
+  }
+  $('status').innerHTML = html;
+}
+
+async function load() {
+  const r = await fetch('/brain/config'); st = await r.json();
+  buildFields(); loadForm(); render(); renderStatus();
+}
+
+async function save(body) {
+  $('msg').textContent = '저장 중…'; $('msg').className = '';
+  const res = await fetch('/brain/config', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Key': keyHeader() }, body: JSON.stringify(body) });
+  if (res.status === 401 || res.status === 403) { $('keyRow').hidden = false; $('msg').textContent = '기기 키가 맞지 않아요'; $('msg').className = 'err'; return; }
+  const j = await res.json();
+  if (!res.ok) { $('msg').textContent = j.error || '저장 실패'; $('msg').className = 'err'; return; }
+  st = j; loadForm(); render(); renderStatus();
+  $('msg').textContent = `저장했어요 (설정 #${st.cfg.ver}) — 차가 받아 가면 위에 "적용 완료"가 떠요`;
+}
+$('save').onclick = () => save({ avoid, learnOn, ...form });
+$('reset').onclick = () => {
+  for (const k of Object.keys(st.limits)) { form[k] = st.limits[k][0]; $('n-' + k).value = form[k]; $('r-' + k).value = form[k]; }
+  render();
+};
+$('keySave').onclick = () => { try { localStorage.setItem('dgu-key', $('key').value); } catch (e) {} $('keyRow').hidden = true; $('save').click(); };
+
+const socket = io();
+socket.on('brain', s => {
+  if (!st) return;
+  const cfgChanged = s.cfg.ver !== st.cfg.ver;
+  const dirty = !$('save').disabled;
+  st = s; renderStatus();
+  if (cfgChanged && !dirty) { loadForm(); render(); }   // 다른 기기에서 저장했으면 반영 (내가 고치던 중이면 그대로 둠)
+});
+load();
+</script>
+</body>
+</html>
