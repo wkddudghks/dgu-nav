@@ -347,7 +347,8 @@ function carUpdate(b) {
   car = { ...(car || {}), id: b.id || 'STATION_A', rssi: b.rssi || {}, heading: b.heading || car?.heading || null,
           state: b.state || car?.state || null, dest: 'dest' in b ? b.dest : (car?.dest ?? null), at: Date.now(),
           near: near ? near.sid : null, node: near ? map.stations[near.sid] : null,
-          mode: b.mode || car?.mode || 'map', roomPos: carRoomPos(b.rssi) };
+          mode: b.mode || car?.mode || 'map', roomPos: carRoomPos(b.rssi),
+          avoid: b.avoid || car?.avoid || null, brainVer: Number.isInteger(b.brainVer) ? b.brainVer : (car?.brainVer ?? null) };
   // 키패드로 네모방 목적지를 고르면 바로 배치 고정, 주행 뒤 대기로 돌아오면 풀림
   if (car.mode === 'room' && /^STATION_\d\d$/.test(car.dest || '') && ['SELECT', 'FACING', 'ROUTING', 'DRIVING'].includes(car.state)) lockLayout(car.dest, '키패드');
   if (layoutLock) {
@@ -357,6 +358,59 @@ function carUpdate(b) {
   }
   return near;
 }
+// ===== 장애물 대응 설정 (규칙 R / 커넥톰 W / 병합 H / 학습 L) =====
+// 웹(brain.html)에서 바꾸면 ver가 올라가고, 차가 다음 위치 보고(/car, 5초마다) 때 받아 가서 적용
+const BRAIN_FILE = path.join(__dirname, 'brain.json');
+const BRAIN_LIMITS = {   // 키: [기본값, 최소, 최대]
+  ruleBack: [300, 0, 2000], ruleTurn: [600, 0, 2000], ruleFwd: [400, 0, 2000],
+  trigCm: [30, 10, 100], safeCm: [12, 3, 100], stuckMs: [4000, 1000, 20000],
+  wormThr: [30, 5, 200], wormTurn: [800, 100, 2000], wormMove: [500, 100, 2000], wormHold: [500, 0, 2000],
+};
+const BRAIN_PRESETS = {
+  R: { name: '기존 (규칙)', desc: '물러나고 → 넓은 쪽으로 돌고 → 앞으로' },
+  W: { name: '커넥톰', desc: '선충 신경망 397개 뉴런이 코 자극으로 동작을 고름' },
+  H: { name: '병합', desc: '커넥톰으로 움직이되, 너무 가까우면 물러나고 갇히면 규칙으로 탈출' },
+  L: { name: '학습', desc: '커넥톰 + 시뮬레이션에서 배운 출력 연결 (현실에서 계속 학습 가능)' },
+};
+// ver는 서버가 새로 켜질 때마다 다른 수에서 시작 (Render 재배포로 brain.json이 지워져도 차가 옛 번호와 헷갈리지 않게)
+let brainCfg = { ver: Math.floor(Date.now() / 1000) % 900000 + 1, avoid: 'R', learnOn: true, at: Date.now(), ...Object.fromEntries(Object.entries(BRAIN_LIMITS).map(([k, v]) => [k, v[0]])) };
+try { brainCfg = { ...brainCfg, ...JSON.parse(fs.readFileSync(BRAIN_FILE, 'utf8')) }; } catch (e) {}
+function brainForCar() {
+  const { ver, avoid, learnOn, ...rest } = brainCfg;
+  const o = { bver: ver, avoid, learnOn: learnOn ? 1 : 0 };
+  for (const k of Object.keys(BRAIN_LIMITS)) o[k] = rest[k];
+  return o;
+}
+function brainStatus() {
+  const live = car && Date.now() - car.at < CAR_STALE_MS;
+  return { cfg: brainCfg, limits: BRAIN_LIMITS, presets: BRAIN_PRESETS,
+           car: live ? { avoid: car.avoid || null, brainVer: car.brainVer ?? null, state: car.state, applied: car.brainVer === brainCfg.ver } : null };
+}
+app.get('/brain/config', (req, res) => res.json(brainStatus()));
+app.post('/brain/config', canWrite, (req, res) => {
+  const b = req.body || {};
+  const next = { ...brainCfg };
+  if (b.reset) Object.entries(BRAIN_LIMITS).forEach(([k, v]) => { next[k] = v[0]; });
+  if ('avoid' in b) {
+    if (!['R', 'W', 'H', 'L'].includes(b.avoid)) return res.status(400).json({ error: '모드는 R, W, H, L 중 하나' });
+    next.avoid = b.avoid;
+  }
+  if ('learnOn' in b) next.learnOn = !!b.learnOn;
+  for (const [k, [, lo, hi]] of Object.entries(BRAIN_LIMITS)) {
+    if (!(k in b)) continue;
+    const v = Math.round(+b[k]);
+    if (!Number.isFinite(v) || v < lo || v > hi) return res.status(400).json({ error: `${k} 값은 ${lo}~${hi}` });
+    next[k] = v;
+  }
+  if (next.safeCm > next.trigCm) return res.status(400).json({ error: '병합 안전 거리는 시작 거리보다 작아야 해요' });
+  next.ver = brainCfg.ver + 1; next.at = Date.now();
+  brainCfg = next;
+  try { fs.writeFileSync(BRAIN_FILE, JSON.stringify(brainCfg, null, 1)); } catch (e) {}
+  console.log(`[장애물 대응] 설정 #${brainCfg.ver}: ${BRAIN_PRESETS[brainCfg.avoid].name}`);
+  io.emit('brain', brainStatus());
+  res.json(brainStatus());
+});
+
 // 네모방 화면의 버튼 → 차에 보낼 명령을 맡아 두었다가, 차가 다음 위치 보고(/car) 때 받아 감
 let carCmd = null;   // { go: "STATION_05", heading: "N" } | { stop: true }, at
 app.post('/car/go', canWrite, (req, res) => {
@@ -380,6 +434,8 @@ app.post('/car', canWrite, (req, res) => {
     if (carCmd.stop) out.cmd = 'STOP'; else { out.cmd = 'GO'; out.go = String(parseInt(carCmd.go.slice(8), 10)); out.goHeading = carCmd.heading; }
   }
   carCmd = null;
+  if (car.brainVer !== brainCfg.ver) out.brain = brainForCar();   // 차가 아직 최신 설정이 아니면 실어 보냄
+  io.emit('brain', brainStatus());
   res.json(out);
 });
 app.get('/car', (req, res) => res.json(car && Date.now() - car.at < CAR_STALE_MS ? car : null));
