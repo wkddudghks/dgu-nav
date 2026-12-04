@@ -382,6 +382,7 @@ function carRoomPosOrFixed(rssi) {
   return { x: carFixed.x, y: carFixed.y, n: sig ? sig.n : 0, src: carFixed.src, sig: sig ? { x: sig.x, y: sig.y } : null };
 }
 function carUpdate(b) {
+  takeBrainTraces(b.brainTrace);
   let near = carNearest(b.rssi);
   // 차가 스테이션 신호를 못 들어도, 차가 비콘(123/123)을 쏘는 중이면 스테이션들이 잰 위치를 씀
   //  (차가 비콘을 안 쏘면 그 위치는 폰 위치라 쓰지 않음 — 차 = 움직이는 스테이션)
@@ -429,6 +430,23 @@ function brainStatus() {
            car: live ? { avoid: car.avoid || null, brainVer: car.brainVer ?? null, state: car.state, applied: car.brainVer === brainCfg.ver } : null };
 }
 app.get('/brain/config', (req, res) => res.json(brainStatus()));
+// 차가 커넥톰으로 판단한 기록 (worm.html에서 재생). 차는 위치 보고(/car)에 실어 보냄
+let brainTraces = [];
+function takeBrainTraces(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  const at = Date.now(), MODES = ['W', 'H', 'L'];
+  const num = (v, lo, hi) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0; };
+  const fresh = list.slice(-12).filter(t => t && MODES.includes(t.m)).map((t, i) => ({
+    at: at - (list.length - 1 - i) * 10, m: t.m, f: num(t.f, 0, 999), l: num(t.l, 0, 999), r: num(t.r, 0, 999),
+    n: num(t.n, 0, 999), L: num(t.L, -32768, 32767), R: num(t.R, -32768, 32767), th: num(t.th, 0, 999),
+    a: String(t.a || '').replace(/[^A-Z0-9,]/g, '').slice(0, 40),
+    ids: Array.isArray(t.ids) ? t.ids.slice(0, 120).map(v => num(v, 0, 396)) : [],
+  }));
+  if (!fresh.length) return;
+  brainTraces = brainTraces.concat(fresh).slice(-60);
+  io.emit('brainTrace', fresh);
+}
+app.get('/brain/traces', (req, res) => res.json(brainTraces));
 app.post('/brain/config', canWrite, (req, res) => {
   const b = req.body || {};
   const next = { ...brainCfg };
