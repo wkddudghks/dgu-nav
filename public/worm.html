@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>커넥톰 판단 과정</title>
+<style>
+  :root { --bg:#15171d; --panel:#1f222b; --line:#2b2f3a; --axis:#4a5060; --text:#dde1ea; --muted:#8a92a3;
+          --nose:#3bc9db; --fire:#ffd43b; --pos:#ff8787; --neg:#74c0fc; --ok:#51cf66; --warn:#fcc419; --W:#f06595; --L:#e8590c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  .wrap { max-width:1280px; margin:0 auto; padding:16px; display:grid; gap:14px; }
+  h1 { font-size:20px; margin:0; border-left:4px solid var(--W); padding-left:8px; }
+  p.lead { color:var(--muted); font-size:14px; margin:6px 0 0; line-height:1.6; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0; }
+  h2 { font-size:14.5px; margin:0 0 8px; display:flex; align-items:center; gap:8px; }
+  .muted { color:var(--muted); font-size:12.5px; line-height:1.5; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .seg { display:inline-flex; border:1px solid var(--axis); border-radius:8px; overflow:hidden; }
+  .seg button { background:transparent; color:var(--text); border:0; padding:8px 14px; font:inherit; font-size:13.5px; cursor:pointer; }
+  .seg button.on { background:var(--W); color:#fff; font-weight:700; }
+  button.main { background:var(--W); color:#fff; border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:700; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--axis); border-radius:8px; padding:8px 12px; font:inherit; font-size:13.5px; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  .pill { padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:#171920; font-size:12.5px; white-space:nowrap; }
+  .pill.ok { border-color:var(--ok); color:var(--ok); } .pill.warn { border-color:var(--warn); color:var(--warn); }
+  .grid { display:grid; grid-template-columns: minmax(0, 1fr) 340px; gap:14px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  #net { width:100%; height:auto; display:block; background:#12141a; border-radius:8px; touch-action:none; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:12px; color:var(--muted); }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
+  .steps { display:grid; gap:8px; }
+  .step { border:1px solid var(--line); border-radius:9px; padding:10px 11px; background:#191b22; transition: border-color .25s, background .25s; }
+  .step.on { border-color:var(--W); background:color-mix(in srgb, var(--W) 10%, #191b22); }
+  .step.done { border-color:#3a3f4c; }
+  .step b.n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#2a2e3a; font-size:12px; margin-right:6px; }
+  .step.on b.n { background:var(--W); color:#fff; }
+  .step .t { font-size:13.5px; font-weight:700; }
+  .step .d { font-size:12.5px; color:var(--muted); margin-top:4px; line-height:1.5; }
+  .step .d b { color:var(--text); }
+  .mbar { display:grid; grid-template-columns: 52px 1fr 48px; align-items:center; gap:6px; font-size:12.5px; margin-top:6px; }
+  .mbar .track { position:relative; height:12px; background:#12141a; border-radius:6px; overflow:hidden; }
+  .mbar .track::after { content:''; position:absolute; left:50%; top:0; bottom:0; width:1px; background:var(--axis); }
+  .mbar .fill { position:absolute; top:0; bottom:0; border-radius:6px; transition: all .5s; }
+  .mbar .v { text-align:right; font-variant-numeric: tabular-nums; }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; }
+  .chip { font-size:12.5px; padding:4px 8px; border-radius:6px; background:#2a2e3a; border:1px solid #3a3f4c; white-space:nowrap; }
+  .chip.big { font-size:14px; padding:6px 10px; font-weight:700; }
+  .chip.H { color:#adb5bd; } .chip.F { color:#8ce99a; } .chip.B { color:#ffa8a8; } .chip.L, .chip.R { color:#ffd43b; }
+  .ctrl { display:grid; grid-template-columns: 1fr 1fr; gap:10px 14px; margin-top:10px; }
+  @media (max-width: 560px) { .ctrl { grid-template-columns: 1fr; } }
+  .ctrl label { font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; }
+  .ctrl input[type=range] { width:100%; accent-color: var(--W); }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { padding:6px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; }
+  td.num { font-variant-numeric: tabular-nums; text-align:right; }
+  tr.cur td { background:#262a35; }
+  .src { font-size:11px; padding:2px 6px; border-radius:5px; }
+  .src.sim { background:#2a2e3a; color:#c9cfdb; } .src.car { background:#e8590c; color:#fff; }
+  .tablewrap { overflow-x:auto; }
+  #tip { position:fixed; pointer-events:none; background:#0b0c10ee; border:1px solid var(--axis); border-radius:6px; padding:6px 8px; font-size:12px; display:none; z-index:5; }
+  .note { background:#191b22; border:1px dashed var(--axis); border-radius:8px; padding:10px 12px; font-size:12.5px; color:var(--muted); line-height:1.6; }
+  .note b { color:var(--text); }
+</style>
+</head>
+<body>
+<script src="/nav.js"></script>
+<div class="wrap">
+  <div>
+    <h1>커넥톰 판단 과정</h1>
+    <p class="lead">차 앞 초음파가 장애물을 보면 선충 커넥톰(뉴런·근육 397개, 연결 3,733개)이 어떻게 동작을 고르는지 단계별로 보여 줘요.
+      차 ESP32와 <b>같은 연결·같은 가중치·같은 계산</b>을 브라우저에서 그대로 돌려요.</p>
+  </div>
+
+  <section>
+    <div class="bar">
+      <div class="seg" id="srcSeg">
+        <button data-src="sim" class="on">시뮬레이션</button>
+        <button data-src="car">실제 차 (실시간)</button>
+      </div>
+      <span id="carPill" class="pill">차 상태 확인 중…</span>
+      <span class="pill" id="thPill">문턱 30</span>
+      <span style="flex:1"></span>
+      <span class="muted" id="srcHelp">버튼을 눌러 "앞에 장애물이 있을 때" 한 번의 판단을 재생해요.</span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section>
+      <h2>뉴런 지도 <span class="muted" id="netSub">왼쪽 코 감각뉴런 → 오른쪽 근육 순서 (연결 단계별 배치)</span></h2>
+      <canvas id="net" width="1000" height="560" aria-label="커넥톰 뉴런 지도"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--nose)"></i>코 감각뉴런 (자극)</span>
+        <span><i style="background:var(--fire)"></i>발화한 뉴런</span>
+        <span><i style="background:var(--pos)"></i>쌓인 값 +</span>
+        <span><i style="background:var(--neg)"></i>쌓인 값 −</span>
+        <span><i style="background:#3a3f4c"></i>조용한 뉴런</span>
+        <span>선 = 신호가 전달되는 연결 (빨강 흥분 · 파랑 억제)</span>
+      </div>
+      <div class="bar" style="margin-top:12px" id="simCtrl">
+        <button class="main" id="go">▶ 장애물 만남 (1회 판단)</button>
+        <button class="ghost" id="go5">5회 연속</button>
+        <button class="ghost" id="reset">뇌 초기화</button>
+        <span class="muted" id="count">누적 자극 0회</span>
+      </div>
+      <div class="ctrl" id="simSliders">
+        <div><label>발화 문턱 <b id="thV">30</b></label><input type="range" id="th" min="5" max="60" step="1" value="30" aria-label="발화 문턱"></div>
+        <div><label>재생 속도 <b id="spV">보통</b></label><input type="range" id="sp" min="1" max="3" step="1" value="2" aria-label="재생 속도"></div>
+        <div><label>앞 거리 <b id="fV">20cm</b></label><input type="range" id="fd" min="5" max="29" step="1" value="20" aria-label="앞 거리"></div>
+        <div><label>왼쪽 / 오른쪽 거리 <b id="lrV">40 / 60cm</b></label>
+          <div style="display:flex;gap:8px"><input type="range" id="ld" min="5" max="100" value="40" aria-label="왼쪽 거리"><input type="range" id="rd" min="5" max="100" value="60" aria-label="오른쪽 거리"></div></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>한 번의 판단</h2>
+      <div class="steps">
+        <div class="step" id="s1"><div class="t"><b class="n">1</b>센서</div>
+          <svg id="sens" viewBox="0 0 300 150" width="100%" height="140" aria-label="초음파 거리"></svg>
+          <div class="d" id="s1d">앞이 30cm 안쪽이면 장애물 대응이 시작돼요.</div></div>
+        <div class="step" id="s2"><div class="t"><b class="n">2</b>코 감각뉴런 자극</div><div class="d" id="s2d">—</div></div>
+        <div class="step" id="s3"><div class="t"><b class="n">3</b>뉴런 발화·전달</div><div class="d" id="s3d">—</div></div>
+        <div class="step" id="s4"><div class="t"><b class="n">4</b>왼쪽·오른쪽 근육 합</div>
+          <div class="mbar"><span>왼쪽 L</span><div class="track"><div class="fill" id="barL"></div></div><span class="v" id="vL">0</span></div>
+          <div class="mbar"><span>오른쪽 R</span><div class="track"><div class="fill" id="barR"></div></div><span class="v" id="vR">0</span></div>
+          <div class="d" id="s4d">몸통 근육 34개씩의 값을 더해요.</div></div>
+        <div class="step" id="s5"><div class="t"><b class="n">5</b>바퀴 동작 결정</div><div class="d" id="s5d">—</div><div class="chips" id="acts"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <section>
+    <h2>판단 기록 <span class="muted">같은 자극이어도 뉴런에 남은 값 때문에 판단이 달라져요 — 규칙 방식과 가장 큰 차이</span></h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>#</th><th>출처</th><th>시각</th><th>방식</th><th class="num">앞</th><th class="num">왼/오</th><th class="num">발화</th><th class="num">L</th><th class="num">R</th><th>동작</th></tr></thead>
+      <tbody id="hist"><tr><td colspan="10" class="muted">아직 판단이 없어요.</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <div class="note">
+    <b>읽는 법</b> — ① 앞이 30cm 안쪽이면 ② 코 감각뉴런 10개(FLP·ASH·IL1V·OLQ)에 자극이 들어가고 ③ 쌓인 값이 문턱을 넘은 뉴런이 발화해서 다음 뉴런으로 신호를 넘겨요.
+    ④ 몸통 왼쪽·오른쪽 근육 값을 더해서 ⑤ 둘 다 + 면 전진, 둘 다 − 면 후진, 한쪽만 + 면 그 반대쪽으로 회전, 둘 다 0이면 멈춰서 기다려요 (Busbice 외 2014, GoPiGo 커넥톰 방식).
+    <br><b>커넥톰(W)·병합(H) 방식</b>은 거리와 상관없이 코 전체를 같은 세기로 자극해요. 그래서 처음 몇 번은 값이 덜 쌓여 "멈춤"이 나오고, 자극이 쌓일수록 전진·후진·회전이 섞여 나와요.
+    <b>학습(L)</b>은 장애물이 가까운 쪽 코만 자극하고, 시뮬레이션에서 배운 출력 연결로 4가지 동작 중 하나를 골라요 (실제 차 기록에서만 보여요).
+  </div>
+</div>
+<div id="tip"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let NET = null, N = 0, pos = [], layer = [], ps = null, cur = 0, nxt = 1, stimCount = 0;
+let TH = 30, ACT_MS = { turn: 800, move: 500, hold: 500 };
+let src = 'sim', busy = false, decisionNo = 0;
+const hist = [], carQueue = [];
+const vis = { mode: 'idle', fired: new Set(), stim: new Set(), edgesFrom: [], muscle: false, hover: -1 };
+
+// ---------- 커넥톰 (car_nav/worm_brain.h 와 같은 계산) ----------
+const i16 = v => ((v + 32768) & 0xFFFF) - 32768;           // C++ int16_t 와 같게 넘침 처리
+function accumulate(n) {
+  for (let e = NET.off[n]; e < NET.off[n + 1]; e++) { const t = NET.tgt[e]; ps[nxt][t] = i16(NET.w[e] + ps[cur][t]); }
+}
+function stimulateNose() { NET.nose.forEach(accumulate); stimCount++; }
+function run() {
+  const fired = [];
+  for (let n = 0; n < N; n++) {
+    if (NET.kind[n] === 0 && Math.abs(ps[cur][n]) > TH) { accumulate(n); ps[0][n] = 0; ps[1][n] = 0; fired.push(n); }
+  }
+  let L = 0, R = 0; const before = Int16Array.from(ps[cur]);
+  for (let n = 0; n < N; n++) {
+    if (NET.kind[n] === 1) { L += ps[cur][n]; ps[cur][n] = 0; }
+    else if (NET.kind[n] === 2) { R += ps[cur][n]; ps[cur][n] = 0; }
+  }
+  const t = cur; cur = nxt; nxt = t;
+  return { fired, L, R, before };
+}
+// worm_brain.h decide() 를 그대로 옮기고, 어느 갈래로 판단했는지 설명도 붙임
+function decide(L, R) {
+  const a = [], add = (c, ms) => a.push(c + ms);
+  const T = ACT_MS.turn, M = ACT_MS.move, H = ACT_MS.hold;
+  if (L === 0 && R === 0) { add('H', H); return { acts: a, why: '두 근육 모두 <b>0</b> — 아직 신호가 근육까지 안 왔어요 → <b>멈춰서 기다림</b>' }; }
+  if (R <= 0 && L < 0) {
+    const tr = R / L; let why = '두 근육 모두 <b>음수(−)</b> → <b>뒤로</b>';
+    if (tr <= 0.6) { add('L', T); why = `두 근육 모두 −, 왼쪽이 훨씬 셈 (R/L = ${tr.toFixed(2)} ≤ 0.6) → <b>왼쪽으로 돌고 뒤로</b>`; }
+    else if (tr >= 2) { add('R', T); why = `두 근육 모두 −, 오른쪽이 훨씬 셈 (R/L = ${tr.toFixed(2)} ≥ 2) → <b>오른쪽으로 돌고 뒤로</b>`; }
+    add('B', M); add('H', H); return { acts: a, why };
+  }
+  if (R <= 0 && L >= 0) { add('R', T); add('H', H); return { acts: a, why: '왼쪽만 + (오른쪽 ≤ 0) → <b>오른쪽으로 회전</b>' }; }
+  if (R >= 0 && L <= 0) { add('L', T); add('H', H); return { acts: a, why: '오른쪽만 + (왼쪽 ≤ 0) → <b>왼쪽으로 회전</b>' }; }
+  const tr = R / L; let why = '두 근육 모두 <b>양수(+)</b> → <b>앞으로</b>';
+  if (tr <= 0.6) { add('L', T); why = `두 근육 모두 +, 왼쪽이 훨씬 셈 (R/L = ${tr.toFixed(2)} ≤ 0.6) → <b>왼쪽으로 돌고 앞으로</b>`; }
+  else if (tr >= 2) { add('R', T); why = `두 근육 모두 +, 오른쪽이 훨씬 셈 (R/L = ${tr.toFixed(2)} ≥ 2) → <b>오른쪽으로 돌고 앞으로</b>`; }
+  add('F', M); add('H', H); return { acts: a, why };
+}
+function whyFromActs(L, R, acts) {      // 차 기록: 동작 문자열에서 설명 만들기
+  if (!acts.length) return '—';
+  if (acts.every(a => a[0] === 'H')) return '근육 신호가 없어서 <b>멈춰서 기다림</b>';
+  return decide(L, R).why;
+}
+
+// ---------- 배치: 코에서 몇 번 건너가야 닿는지(연결 단계)로 열을 나눔 ----------
+const C = $('net'), ctx = C.getContext('2d');
+const COLS = [
+  { key: 'nose', title: '코 감각뉴런', x: 70 },
+  { key: 1, title: '1단계', x: 230 },
+  { key: 2, title: '2단계', x: 460 },
+  { key: 3, title: '3단계 이상·기타', x: 680 },
+  { key: 'mus', title: '몸통 근육', x: 880 },
+];
+function layout() {
+  layer = new Array(N).fill(-1);
+  const q = [];
+  NET.nose.forEach(n => { layer[n] = 0; q.push(n); });
+  while (q.length) {
+    const n = q.shift();
+    for (let e = NET.off[n]; e < NET.off[n + 1]; e++) { const t = NET.tgt[e]; if (layer[t] < 0) { layer[t] = layer[n] + 1; q.push(t); } }
+  }
+  const groups = { 0: [], 1: [], 2: [], 3: [], ML: [], MR: [] };
+  for (let n = 0; n < N; n++) {
+    const k = NET.kind[n];
+    if (k === 1) groups.ML.push(n); else if (k === 2) groups.MR.push(n);
+    else if (k === 0) groups[layer[n] === 0 ? 0 : layer[n] === 1 ? 1 : layer[n] === 2 ? 2 : 3].push(n);
+  }
+  pos = new Array(N).fill(null);
+  const top = 70, bottom = 530;
+  // 코: 한 줄, 이름 표시
+  groups[0].forEach((n, i) => { pos[n] = { x: 70, y: top + 20 + i * ((bottom - top - 40) / (groups[0].length - 1)), r: 7 }; });
+  const block = (list, cx, width, y0, y1, r) => {
+    const cols = Math.max(1, Math.ceil(Math.sqrt(list.length * width / (y1 - y0))));
+    const rows = Math.ceil(list.length / cols);
+    const dx = cols > 1 ? width / (cols - 1) : 0, dy = rows > 1 ? (y1 - y0) / (rows - 1) : 0;
+    list.forEach((n, i) => { const c = i % cols, rr = Math.floor(i / cols); pos[n] = { x: cx - width / 2 + c * dx, y: y0 + rr * dy, r }; });
+  };
+  block(groups[1], 230, 120, top + 10, bottom - 10, 5);
+  block(groups[2], 460, 230, top + 10, bottom - 10, 4.2);
+  block(groups[3], 680, 120, top + 10, bottom - 10, 4.6);
+  block(groups.ML, 880, 110, top + 22, 270, 5);
+  block(groups.MR, 880, 110, 340, bottom - 10, 5);
+  vis.groups = groups;
+}
+
+function color(n) {
+  if (vis.fired.has(n)) return '#ffd43b';
+  if (vis.stim.has(n)) return '#3bc9db';
+  const src = NET.kind[n] && vis.musVals ? vis.musVals : vis.values;   // 근육은 더하기 직전 값
+  const v = src ? src[n] : 0;
+  if (!v) return '#3a3f4c';
+  const a = Math.min(1, Math.abs(v) / Math.max(TH, 1));
+  return v > 0 ? `rgba(255,135,135,${0.25 + 0.75 * a})` : `rgba(116,192,252,${0.25 + 0.75 * a})`;
+}
+function draw() {
+  const W = C.width, H = C.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = '600 13px system-ui'; ctx.fillStyle = '#8a92a3'; ctx.textAlign = 'center';
+  const g = vis.groups;
+  const cnt = { nose: g[0].length, 1: g[1].length, 2: g[2].length, 3: g[3].length, mus: g.ML.length + g.MR.length };
+  COLS.forEach(c => { ctx.fillText(`${c.title}`, c.x, 26); ctx.font = '12px system-ui'; ctx.fillText(`${cnt[c.key]}개`, c.x, 44); ctx.font = '600 13px system-ui'; });
+  ctx.fillStyle = '#6c7385'; ctx.font = '12px system-ui';
+  ctx.fillText('왼쪽 근육 (L)', 880, 70); ctx.fillText('오른쪽 근육 (R)', 880, 322);
+  // 흐름 화살표
+  ctx.strokeStyle = '#2b2f3a'; ctx.lineWidth = 2;
+  [[110, 160], [300, 330], [590, 615], [745, 805]].forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(a, 36); ctx.lineTo(b, 36); ctx.lineTo(b - 6, 31); ctx.moveTo(b, 36); ctx.lineTo(b - 6, 41); ctx.stroke(); });
+  // 연결선 (자극·발화한 뉴런에서 나가는 것만)
+  ctx.lineWidth = 0.8;
+  for (const n of vis.edgesFrom) {
+    const p = pos[n]; if (!p) continue;
+    for (let e = NET.off[n]; e < NET.off[n + 1]; e++) {
+      const q = pos[NET.tgt[e]]; if (!q) continue;
+      ctx.strokeStyle = NET.w[e] > 0 ? 'rgba(255,135,135,.32)' : 'rgba(116,192,252,.32)';
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+    }
+  }
+  // 근육 합 표시 테두리
+  if (vis.muscle) {
+    ctx.strokeStyle = '#f06595'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+    ctx.strokeRect(815, 78, 130, 205); ctx.strokeRect(815, 330, 130, 205); ctx.setLineDash([]);
+  }
+  // 점
+  for (let n = 0; n < N; n++) {
+    const p = pos[n]; if (!p) continue;
+    const f = vis.fired.has(n) || vis.stim.has(n);
+    if (f) { ctx.fillStyle = vis.fired.has(n) ? 'rgba(255,212,59,.25)' : 'rgba(59,201,219,.25)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 6, 0, 7); ctx.fill(); }
+    ctx.fillStyle = color(n); ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+    if (n === vis.hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3, 0, 7); ctx.stroke(); }
+  }
+  // 코 뉴런 이름
+  ctx.font = '11.5px system-ui'; ctx.textAlign = 'right';
+  g[0].forEach(n => { ctx.fillStyle = vis.stim.has(n) ? '#3bc9db' : '#8a92a3'; ctx.fillText(NET.name[n], pos[n].x - 12, pos[n].y + 4); });
+  // 발화한 뉴런 이름 (몇 개만)
+  ctx.textAlign = 'left'; ctx.fillStyle = '#ffd43b';
+  let k = 0;
+  for (const n of vis.fired) { if (k++ >= 14) break; const p = pos[n]; if (p && NET.kind[n] === 0 && layer[n] !== 0) ctx.fillText(NET.name[n], p.x + 8, p.y - 6); }
+}
+
+// 마우스 올리면 뉴런 이름·값
+C.addEventListener('pointermove', e => {
+  const r = C.getBoundingClientRect(), x = (e.clientX - r.left) * C.width / r.width, y = (e.clientY - r.top) * C.height / r.height;
+  let best = -1, bd = 12;
+  for (let n = 0; n < N; n++) { const p = pos[n]; if (!p) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = n; } }
+  if (best !== vis.hover) { vis.hover = best; draw(); }
+  const tip = $('tip');
+  if (best < 0) { tip.style.display = 'none'; return; }
+  const kind = ['뉴런', '왼쪽 근육', '오른쪽 근육', '머리 근육'][NET.kind[best]];
+  const v = vis.values ? vis.values[best] : 0;
+  tip.innerHTML = `<b>${NET.name[best]}</b> · ${kind}${NET.kind[best] === 0 ? ` · 코에서 ${layer[best] < 0 ? '닿지 않음' : layer[best] + '단계'}` : ''}<br>쌓인 값 ${v} (문턱 ±${TH}) · 나가는 연결 ${NET.off[best + 1] - NET.off[best]}개`;
+  tip.style.display = 'block'; tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+});
+C.addEventListener('pointerleave', () => { $('tip').style.display = 'none'; vis.hover = -1; draw(); });
+
+// ---------- 단계 표시 ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const speed = () => [0, 1.8, 1, 0.45][+$('sp').value];
+function stepOn(k) { for (let i = 1; i <= 5; i++) { $('s' + i).classList.toggle('on', i === k); $('s' + i).classList.toggle('done', i < k && k > 0); } }
+function sensors(f, l, r, trig = 30) {
+  // 차(가운데 아래)에서 앞·왼쪽·오른쪽으로 초음파. 60cm까지 그림, 30cm 안쪽은 빨강
+  const s = $('sens'), cx = 150, cy = 120, sc = 1.7, MAX = 60;
+  const one = (dx, dy, d, lab) => {
+    const len = Math.min(d, MAX) * sc, x2 = cx + dx * (len + 12), y2 = cy - 12 + dy * (len + 12), hit = d < trig;
+    const sx = cx + dx * 12, sy = cy - 12 + dy * 12;
+    const wall = d <= MAX ? (dx ? `<rect x="${x2 - 3}" y="${y2 - 18}" width="6" height="36" rx="2" fill="${hit ? '#ff8787' : '#6c7385'}"/>`
+                                : `<rect x="${x2 - 22}" y="${y2 - 3}" width="44" height="6" rx="2" fill="${hit ? '#ff8787' : '#6c7385'}"/>`) : '';
+    const tx = dx ? (sx + x2) / 2 : cx + 30, ty = dx ? sy + 20 : (sy + y2) / 2 + 4;
+    return `<line x1="${sx}" y1="${sy}" x2="${x2}" y2="${y2}" stroke="${hit ? '#ff8787' : '#4a5060'}" stroke-width="${hit ? 3 : 2}" ${hit ? '' : 'stroke-dasharray="4 3"'}/>${wall}
+      <text x="${tx}" y="${ty}" fill="${hit ? '#ffa8a8' : '#c9cfdb'}" font-size="12" font-weight="700" text-anchor="${dx ? 'middle' : 'start'}">${lab} ${d}cm</text>`;
+  };
+  s.innerHTML = `<circle cx="${cx}" cy="${cy - 12}" r="${trig * sc + 12}" fill="none" stroke="#f0659555" stroke-dasharray="3 4"/>
+    <text x="${cx - (trig * sc + 12) * 0.72}" y="${cy - 12 - (trig * sc + 12) * 0.72 - 4}" fill="#f06595" font-size="10" text-anchor="end">30cm</text>
+    ${one(0, -1, f, '앞')}${one(-1, 0, l, '왼')}${one(1, 0, r, '오')}
+    <rect x="${cx - 9}" y="${cy - 24}" width="18" height="24" rx="4" fill="#f76707" stroke="#fff" stroke-width="1.5"/>
+    <path d="M${cx} ${cy - 31} l-5 6 h10 z" fill="#fff"/>`;
+}
+function bars(L, R) {
+  const m = Math.max(40, Math.abs(L), Math.abs(R));
+  const set = (el, v) => { const w = Math.abs(v) / m * 50; el.style.left = (v >= 0 ? 50 : 50 - w) + '%'; el.style.width = w + '%'; el.style.background = v >= 0 ? '#ff8787' : '#74c0fc'; };
+  set($('barL'), L); set($('barR'), R); $('vL').textContent = L; $('vR').textContent = R;
+}
+const ACT_KO = { L: '↺ 왼쪽 회전', R: '↻ 오른쪽 회전', F: '↑ 전진', B: '↓ 후진', H: '■ 멈춤' };
+const chipHtml = (acts, big) => acts.map(a => `<span class="chip ${a[0]}${big ? ' big' : ''}">${ACT_KO[a[0]] || a[0]} ${a.slice(1)}ms</span>`).join(big ? '<span class="muted" style="align-self:center">→</span>' : '');
+
+// 한 번의 판단 재생. d = { src, mode, f, l, r, stim[], fired[], L, R, acts[], why, values, n, th }
+async function play(d) {
+  const sp = speed();
+  vis.fired = new Set(); vis.stim = new Set(); vis.edgesFrom = []; vis.muscle = false; vis.values = d.valuesBefore || null;
+  vis.musVals = null;
+  $('acts').innerHTML = ''; bars(0, 0);
+  ['s2d', 's3d', 's5d'].forEach(id => $(id).innerHTML = '—'); $('s4d').textContent = '몸통 근육 34개씩의 값을 더해요.';
+  draw();
+  // 1 센서
+  stepOn(1); sensors(d.f, d.l, d.r);
+  $('s1d').innerHTML = `앞 <b>${d.f}cm</b> — 30cm 안쪽이라 장애물 대응 시작 (왼쪽 ${d.l}cm · 오른쪽 ${d.r}cm)`;
+  await sleep(700 * sp);
+  // 2 코 자극
+  stepOn(2); vis.stim = new Set(d.stim); vis.edgesFrom = d.stim.slice(); draw();
+  const stimNames = d.stim.map(n => NET.name[n]).join(' · ');
+  $('s2d').innerHTML = d.mode === 'L'
+    ? `장애물이 가까운 쪽 코 뉴런 <b>${d.stim.length}개</b> 자극: ${stimNames}`
+    : `코 감각뉴런 <b>${d.stim.length}개</b>를 같은 세기로 자극 (거리와 상관없음)<br>${stimNames}` + (d.src === 'sim' ? `<br>지금까지 누적 자극 <b>${stimCount}회</b>` : '');
+  await sleep(1000 * sp);
+  // 3 발화
+  stepOn(3); vis.edgesFrom = [];
+  const fired = d.fired.slice();
+  const chunk = Math.max(1, Math.ceil(fired.length / 8));
+  for (let i = 0; i < fired.length; i += chunk) {
+    fired.slice(i, i + chunk).forEach(n => { vis.fired.add(n); vis.edgesFrom.push(n); });
+    draw(); await sleep(140 * sp);
+  }
+  $('s3d').innerHTML = fired.length
+    ? `쌓인 값이 문턱 <b>±${d.th}</b>을 넘은 뉴런 <b>${d.n}개</b>가 발화해서 다음 뉴런으로 신호를 넘겼어요` + (fired.length ? `<br>${fired.filter(n => NET.kind[n] === 0).slice(0, 10).map(n => NET.name[n]).join(' · ')}${fired.length > 10 ? ' …' : ''}` : '')
+    : `문턱 <b>±${d.th}</b>을 넘은 뉴런이 <b>없어요</b> — 아직 값이 덜 쌓였어요`;
+  if (d.valuesAfter) vis.values = d.valuesAfter;
+  draw(); await sleep(600 * sp);
+  // 4 근육 합
+  stepOn(4); vis.muscle = true; vis.musVals = d.valuesBefore || null; draw(); bars(d.L, d.R);
+  $('s4d').innerHTML = d.mode === 'L'
+    ? '학습 모드는 근육 합 대신, 발화한 뉴런 패턴에 배운 출력 연결을 곱해 동작을 골라요'
+    : `왼쪽 근육 합 <b>${d.L}</b>, 오른쪽 근육 합 <b>${d.R}</b>`;
+  await sleep(800 * sp);
+  // 5 판단
+  stepOn(5);
+  $('s5d').innerHTML = d.why;
+  $('acts').innerHTML = chipHtml(d.acts, true);
+  await sleep(400 * sp);
+}
+
+// ---------- 기록 ----------
+function addHist(d) {
+  decisionNo++;
+  hist.unshift({ no: decisionNo, ...d, when: d.when || Date.now() });
+  if (hist.length > 40) hist.pop();
+  const MODE = { W: '커넥톰', H: '병합', L: '학습' };
+  $('hist').innerHTML = hist.map((h, i) => `<tr class="${i === 0 ? 'cur' : ''}">
+    <td>${h.no}</td><td><span class="src ${h.src}">${h.src === 'car' ? '실제 차' : '시뮬'}</span></td>
+    <td>${new Date(h.when).toLocaleTimeString('ko-KR', { hour12: false })}</td><td>${MODE[h.mode] || h.mode}</td>
+    <td class="num">${h.f}cm</td><td class="num">${h.l}/${h.r}</td><td class="num">${h.n}</td><td class="num">${h.L}</td><td class="num">${h.R}</td>
+    <td><div class="chips" style="margin:0">${chipHtml(h.acts)}</div></td></tr>`).join('');
+}
+
+// ---------- 시뮬레이션 ----------
+async function simOnce() {
+  const f = +$('fd').value, l = +$('ld').value, r = +$('rd').value;
+  const valuesBefore = Int16Array.from(ps[cur]);
+  stimulateNose();
+  const res = run();
+  const valuesAfter = Int16Array.from(ps[cur]);
+  const dec = decide(res.L, res.R);
+  const d = { src: 'sim', mode: 'W', f, l, r, stim: NET.nose.slice(), fired: res.fired, n: res.fired.length, L: res.L, R: res.R, acts: dec.acts, why: dec.why, th: TH, valuesBefore, valuesAfter };
+  $('count').textContent = `누적 자극 ${stimCount}회`;
+  addHist(d);
+  await play(d);
+}
+async function guard(fn) { if (busy) return; busy = true; setBusy(); try { await fn(); } finally { busy = false; setBusy(); } }
+function setBusy() { ['go', 'go5', 'reset'].forEach(id => $(id).disabled = busy || src !== 'sim'); }
+$('go').onclick = () => guard(simOnce);
+$('go5').onclick = () => guard(async () => { for (let i = 0; i < 5; i++) await simOnce(); });
+$('reset').onclick = () => { ps = [new Int16Array(N), new Int16Array(N)]; cur = 0; nxt = 1; stimCount = 0; $('count').textContent = '누적 자극 0회';
+  vis.fired = new Set(); vis.stim = new Set(); vis.edgesFrom = []; vis.values = null; vis.muscle = false; stepOn(0); bars(0, 0); $('acts').innerHTML = ''; draw(); };
+$('th').oninput = e => { TH = +e.target.value; $('thV').textContent = TH; $('thPill').textContent = `문턱 ${TH}`; draw(); };
+$('sp').oninput = e => { $('spV').textContent = ['', '느리게', '보통', '빠르게'][+e.target.value]; };
+const dist = () => { $('fV').textContent = $('fd').value + 'cm'; $('lrV').textContent = `${$('ld').value} / ${$('rd').value}cm`; sensors(+$('fd').value, +$('ld').value, +$('rd').value); };
+['fd', 'ld', 'rd'].forEach(id => $(id).oninput = dist);
+
+// ---------- 실제 차 ----------
+function fromCar(t) {
+  const acts = String(t.a || '').split(',').filter(Boolean);
+  const stim = t.m === 'L' ? NET.nose.filter(n => (t.ids || []).includes(n)) : NET.nose.slice();
+  const fired = (t.ids || []).filter(n => n >= 0 && n < N && !(t.m === 'L' && NET.nose.includes(n)));
+  return { src: 'car', mode: t.m, f: t.f, l: t.l, r: t.r, stim, fired, n: t.n, L: t.L || 0, R: t.R || 0, acts, th: t.th || TH,
+           why: t.m === 'L' ? `배운 출력 연결로 고른 동작: <b>${{ 'B300,L600,F400': '물러나 왼쪽', 'B300,R600,F400': '물러나 오른쪽', 'L800,F400': '제자리 왼쪽', 'R800,F400': '제자리 오른쪽' }[t.a] || t.a}</b>` : whyFromActs(t.L || 0, t.R || 0, acts),
+           when: t.at };
+}
+async function pumpCar() {
+  if (busy || src !== 'car' || !carQueue.length) return;
+  busy = true;
+  try { while (src === 'car' && carQueue.length) await play(carQueue.shift()); } finally { busy = false; }
+}
+document.querySelectorAll('#srcSeg button').forEach(b => b.onclick = () => {
+  src = b.dataset.src;
+  document.querySelectorAll('#srcSeg button').forEach(x => x.classList.toggle('on', x === b));
+  $('simCtrl').style.display = $('simSliders').style.display = src === 'sim' ? '' : 'none';
+  $('srcHelp').textContent = src === 'sim' ? '버튼을 눌러 "앞에 장애물이 있을 때" 한 번의 판단을 재생해요.'
+    : '차가 커넥톰·병합·학습 모드로 장애물을 만나면, 다음 위치 보고(5초 이내) 때 판단 기록이 와서 순서대로 재생돼요.';
+  setBusy(); pumpCar();
+});
+
+async function carStatus() {
+  try {
+    const s = await (await fetch('/brain/config')).json();
+    const MODE = { R: '기존(규칙)', W: '커넥톰', H: '병합', L: '학습' };
+    if (s.cfg) {
+      ACT_MS = { turn: s.cfg.wormTurn ?? 800, move: s.cfg.wormMove ?? 500, hold: s.cfg.wormHold ?? 500 };
+      if (!statusLoaded) { TH = s.cfg.wormThr ?? 30; $('th').value = TH; $('thV').textContent = TH; $('thPill').textContent = `문턱 ${TH}`; statusLoaded = true; }
+    }
+    const c = s.car;
+    $('carPill').className = 'pill ' + (c ? (c.avoid === 'R' ? 'warn' : 'ok') : '');
+    $('carPill').textContent = !c ? '차 연결 안 됨' : c.avoid === 'R'
+      ? '차: 기존(규칙) 모드 — 장애물 설정에서 커넥톰·병합으로 바꾸면 판단이 보여요'
+      : `차 연결됨 · ${MODE[c.avoid] || c.avoid} 모드`;
+  } catch (e) { $('carPill').textContent = '서버 연결 안 됨'; }
+}
+let statusLoaded = false;
+
+// ---------- 시작 ----------
+(async () => {
+  NET = await (await fetch('/worm_net.json')).json();
+  N = NET.name.length; ps = [new Int16Array(N), new Int16Array(N)];
+  layout(); draw(); dist(); bars(0, 0); setBusy();
+  await carStatus(); setInterval(carStatus, 10000);
+  try {
+    const list = await (await fetch('/brain/traces')).json();
+    list.slice(-15).forEach(t => addHist(fromCar(t)));
+  } catch (e) {}
+  if (typeof io !== 'undefined') io().on('brainTrace', list => {
+    (Array.isArray(list) ? list : [list]).forEach(t => { const d = fromCar(t); addHist(d); carQueue.push(d); });
+    pumpCar();
+  });
+})();
+</script>
+</body>
+</html>
