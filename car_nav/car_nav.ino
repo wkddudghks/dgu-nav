@@ -15,6 +15,10 @@
  *     (폰 비콘 앱은 꺼 두세요. 둘 다 켜져 있으면 스테이션이 둘을 구별하지 못함)
  *  장애물 대응은 규칙 방식(R)만 씀 (커넥톰·병합·학습은 car_brain 으로 나중에)
  *
+ * ESP32 두 개 모드 (USE_SCANNER = true): ESP32① car_scanner 가 블루투스로 스테이션 신호를 듣고
+ *  1초마다 "RSSI 1:-61.5:12 ..." 를 보냄 → 이 보드(ESP32②)는 와이파이·서버·우노·커넥톰만 담당
+ *  ESP32① GPIO17 → 이 보드 GPIO19,  ESP32① GND ↔ 이 보드 GND
+ *
  * 배선 (car_brain 과 같음)
  *  키패드 R1~R4 → 32 33 25 26 / C1~C4 → 27 14 4 23
  *  LCD    SDA → 21, SCL → 22, VCC → 5V, GND → G (주소 0x27, 안 나오면 0x3F)
@@ -50,8 +54,13 @@ const char* DEVICE_KEY = "";          // Render의 DEVICE_KEY
 //  → 먼저 USB 포트·케이블·전원을 바꿔 보고, 그래도 안 될 때만 쓰세요
 // 차 비콘 송신(123/123): false = 움직이는 스테이션 모드 (비콘 안 쏨, 폰은 사람이 따로 들고 다님)
 const bool CAR_BEACON = false;
-// 스테이션 신호 듣기 = 움직이는 스테이션 역할 (벽 스테이션 13개 신호로 차 위치를 잡음) — 꼭 true
+// 스테이션 신호 듣기 = 움직이는 스테이션 역할 (벽 스테이션 신호로 차 위치를 잡음) — 꼭 true
 const bool CAR_SCAN = true;
+// ESP32 두 개로 나눔: true = 신호 듣기는 ESP32①(car_scanner)이 하고, 이 보드는 GPIO19로 받기만 함
+//  → 이 보드는 블루투스를 아예 안 켬 (와이파이·HTTPS가 안정되고 메모리도 넉넉해짐)
+//  false = 예전처럼 이 보드 하나가 블루투스 + 와이파이를 다 함
+const bool USE_SCANNER = true;
+const int  SCANNER_RX = 19;              // ESP32① GPIO17(TX) → 이 보드 GPIO19
 const bool BROWNOUT_OFF = false;
 // LCD를 뗐으면 false (LCD 없이 I2C로 계속 쓰면 멈추거나 재부팅될 수 있음)
 const bool USE_LCD = false;
@@ -189,6 +198,7 @@ char avoidMode = 'R';           // 장애물 대응: R 규칙 / W 커넥톰 / H 
 int brainVer = 0;                                       // 지금 적용된 설정 번호 (0 = 아직 못 받음, 기본값 사용)
 int ruleBackMs = 300, ruleTurnMs = 600, ruleFwdMs = 400; // 규칙: 물러남 / 비켜 돌기 / 앞으로
 int trigCm = 30, safeCm = 12, stuckMs = 4000;            // 공통 시작 거리 / 병합 안전 거리 / 병합 갇힘 시간
+bool faceStart = true;                                   // 도착하면 출발 전 방향을 다시 바라봄 (우노가 자이로로 돌아섬)
 unsigned long msgUntil = 0, lastReport = 0;
 String fromUno = "", fromUsb = "";
 
@@ -250,16 +260,40 @@ void startTrip(char dir);
 void handleKey(char k);
 void applyBrain(const String& resp);
 String paramLine() {
-  return String("PARAM ") + ruleBackMs + " " + ruleTurnMs + " " + ruleFwdMs + " " + trigCm + " " + safeCm + " " + stuckMs;
+  return String("PARAM ") + ruleBackMs + " " + ruleTurnMs + " " + ruleFwdMs + " " + trigCm + " " + safeCm + " " + stuckMs + " " + (faceStart ? 1 : 0);
 }
+// 커넥톰 판단 기록 → 다음 위치 보고 때 서버로 (웹 "커넥톰 판단" 화면에서 재생)
+struct BrainTrace { char m; int16_t f, l, r; uint16_t n; int L, R; int16_t th; char a[24]; uint16_t ids[80]; uint8_t nIds; };
+const int TRACE_MAX = 6;
+BrainTrace traces[TRACE_MAX];
+int nTrace = 0;
+unsigned long lastNoseAt = 0;
+String tracesJson() {
+  String s = "[";
+  for (int i = 0; i < nTrace; i++) {
+    const BrainTrace& t = traces[i];
+    if (i) s += ",";
+    s += String("{\"m\":\"") + t.m + "\",\"f\":" + t.f + ",\"l\":" + t.l + ",\"r\":" + t.r + ",\"n\":" + t.n +
+         ",\"L\":" + t.L + ",\"R\":" + t.R + ",\"th\":" + t.th + ",\"a\":\"" + t.a + "\",\"ids\":[";
+    for (int k = 0; k < t.nIds; k++) { if (k) s += ","; s += String((int)t.ids[k]); }
+    s += "]}";
+  }
+  return s + "]";
+}
+void dropTraces(int k) { memmove(traces, traces + k, sizeof(BrainTrace) * (nTrace - k)); nTrace -= k; }
+
 void reportPos() {
   String dest = roomMode ? (selRoom ? String("\"STATION_") + (selRoom < 10 ? "0" : "") + selRoom + "\"" : String("null"))
                          : (selected >= 0 ? String("\"6F_") + DESTS[selected].node + "\"" : String("null"));
   String body = String("{\"id\":\"") + CAR_ID + "\",\"beacon\":" + (CAR_BEACON ? "true" : "false") + ",\"rssi\":" + rssiJson() + ",\"heading\":" +
                 (heading ? String("\"") + heading + "\"" : String("null")) + ",\"state\":\"" + stateName() + "\",\"dest\":" + dest +
-                ",\"mode\":\"" + (roomMode ? "room" : "map") + "\",\"avoid\":\"" + avoidMode + "\",\"brainVer\":" + brainVer + "}";
+                ",\"mode\":\"" + (roomMode ? "room" : "map") + "\",\"avoid\":\"" + avoidMode + "\",\"brainVer\":" + brainVer;
+  int sentTraces = nTrace;
+  if (sentTraces) body += ",\"brainTrace\":" + tracesJson();
+  body += "}";
   String resp;
   int code = httpPost("/car", body, &resp, 4000);
+  if (code == 200 && sentTraces) dropTraces(sentTraces);       // 보낸 만큼만 지움 (보내는 동안 새로 생긴 건 남김)
   Serial.printf("[위치 보고] S%d, HTTP %d%s\n", nearestStation(), code,
                 code == -100 ? "  (와이파이 안 붙음: 핫스팟 켜져 있는지 확인)" : code < 0 ? "  (서버 연결 실패)" : "");
   if (code != 200) return;
@@ -301,7 +335,7 @@ void startTrip(char dir) {
   heading = dir; curRoute = route; state = ST_DRIVING; trialNo++;
   tripDest = roomMode ? String("S") + selRoom : String(DESTS[selected].key);
   String endH = jsonStr(resp, "endHeading");
-  if (endH.length()) heading = endH[0];                    // 도착하면 이 방향을 보고 있음
+  if (endH.length() && !faceStart) heading = endH[0];      // 도착하면 이 방향을 보고 있음 (출발 방향 보기가 켜져 있으면 처음 방향 그대로)
   sendToUno(String("MODE ") + avoidMode);                    // 장애물 대응 방식 (BRAIN 명령 또는 웹 설정)
   delay(50);
   sendToUno(paramLine());                                    // 장애물 대응 세부 값 (우노가 껐다 켜졌어도 다시 맞춤)
@@ -417,9 +451,11 @@ void applyBrain(const String& resp) {
   WORM_TURN_MS   = brainNum(resp, "wormTurn", WORM_TURN_MS,   100, 2000);
   WORM_MOVE_MS   = brainNum(resp, "wormMove", WORM_MOVE_MS,   100, 2000);
   WORM_HOLD_MS   = brainNum(resp, "wormHold", WORM_HOLD_MS,   0, 2000);
+  faceStart  = brainNum(resp, "faceStart", faceStart ? 1 : 0, 0, 1) == 1;   // 도착 후 출발 방향 보기
   brainVer = v;
   Serial.printf("[웹 설정 #%d] 규칙 B%d/돌기%d/F%d, 시작 %dcm, 병합 안전 %dcm·갇힘 %dms, 커넥톰 문턱 %d·회전%d/이동%d/멈춤%d\n",
                 v, ruleBackMs, ruleTurnMs, ruleFwdMs, trigCm, safeCm, stuckMs, WORM_THRESHOLD, WORM_TURN_MS, WORM_MOVE_MS, WORM_HOLD_MS);
+  Serial.printf("[웹 설정] 도착 후 출발 방향 보기 %s\n", faceStart ? "켜짐" : "꺼짐");
   sendToUno(paramLine()); delay(30);
   String m = jsonStr(resp, "avoid");
   if (m.length() && strchr("RWHL", m[0])) setAvoid(m[0]);
@@ -427,11 +463,22 @@ void applyBrain(const String& resp) {
   if (lr >= 0 && learner) learner->train = lr == 1;
   if (lr >= 0 && avoidMode == 'L') Serial.printf("[학습] 현실 학습 %s\n", lr ? "켜짐" : "꺼짐 (출력 연결 고정)");
 }
+// 커넥톰 판단 하나를 기록 (위 traces 목록에)
+void addTrace(char m, int f, int l, int r, int n, int L, int R, const char* acts) {
+  if (nTrace == TRACE_MAX) { memmove(traces, traces + 1, sizeof(BrainTrace) * (TRACE_MAX - 1)); nTrace--; }   // 가장 오래된 것 버림
+  BrainTrace& t = traces[nTrace++];
+  t.m = m; t.f = f; t.l = l; t.r = r; t.n = n; t.L = L; t.R = R; t.th = WORM_THRESHOLD;
+  strncpy(t.a, acts, sizeof(t.a) - 1); t.a[sizeof(t.a) - 1] = 0;
+  t.nIds = 0;
+  for (uint16_t i = 0; i < WORM_N && t.nIds < 80; i++) if (worm->active[i]) t.ids[t.nIds++] = i;   // 이번 판단에서 켜진 뉴런
+}
+
 // 우노 "NOSE 앞 왼쪽 오른쪽" → 커넥톰 계산 → "ACT ..." (응답이 1.5초 안에 가야 함)
 void handleNose(const String& m) {
   if (avoidMode == 'R' || !brainReady()) { Serial2.printf("ACT B%d,R%d,F%d\n", ruleBackMs, ruleTurnMs, ruleFwdMs); return; }
   int f = 400, l = 400, r = 400;
   sscanf(m.c_str() + 4, "%d %d %d", &f, &l, &r);
+  lastNoseAt = millis();
   uint32_t a0 = worm->adds + learner->adds, c0 = worm->cmps + learner->cmps;
   unsigned long t0 = micros();
   if (avoidMode == 'L') {
@@ -439,15 +486,18 @@ void handleNose(const String& m) {
     int a = learner->decide(*worm, side);
     unsigned long us = micros() - t0;
     Serial2.print("ACT "); Serial2.println(LEARN_ACT[a]);
+    addTrace('L', f, l, r, learner->nIdx, 0, 0, LEARN_ACT[a]);
     Serial.printf("[학습] %s → 자극 %c, 활성 뉴런 %d → %s (기대 %.2f) | %luus, 연산 %u\n", m.c_str(), side, (int)learner->nIdx,
                   LEARN_ACT_KO[a], learner->lastQ, us, (unsigned)(worm->adds + learner->adds - a0 + worm->cmps + learner->cmps - c0));
     return;
   }
+  worm->clearActive();
   worm->stimulateNose();
   int L, R; worm->run(L, R);
   char acts[48]; WormBrain::decide(L, R, acts, sizeof(acts));
   unsigned long us = micros() - t0;
   Serial2.print("ACT "); Serial2.println(acts);
+  addTrace(avoidMode, f, l, r, worm->lastFired, L, R, acts);
   Serial.printf("[커넥톰] %s → 발화 %d, 근육 L=%d R=%d → %s | %luus, 연산 %u\n", m.c_str(), worm->lastFired, L, R, acts, us,
                 (unsigned)(worm->adds - a0 + worm->cmps - c0));
 }
@@ -561,11 +611,15 @@ void setup() {
   }
   delay(800);
   Serial.println("[부팅 3] BLE 켜는 중");
-  if (CAR_SCAN || CAR_BEACON) BLEDevice::init("");
+  if (USE_SCANNER) {
+    Serial1.begin(115200, SERIAL_8N1, SCANNER_RX, -1);      // ESP32①에서 받기만
+    Serial.printf("[ESP32 두 개] 신호 듣기는 ESP32①이 함 → GPIO%d로 받음 (이 보드는 블루투스 안 켬)\n", SCANNER_RX);
+  }
+  if ((CAR_SCAN && !USE_SCANNER) || CAR_BEACON) BLEDevice::init("");
   delay(300);
   Serial.println("[부팅 4] BLE 켜짐");
   if (CAR_BEACON) startCarBeacon();
-  if (CAR_SCAN) {
+  if (CAR_SCAN && !USE_SCANNER) {
     scan = BLEDevice::getScan();
     scan->setAdvertisedDeviceCallbacks(new PeerCB(), true);   // 같은 기기도 매번 보고
     scan->setActiveScan(false);
@@ -584,8 +638,43 @@ void setup() {
   Serial.println("[부팅 5] 준비 끝, 스캔 시작");
 }
 
+// ESP32①(car_scanner)이 보낸 "RSSI 1:-61.5:12 2:-70.0:9" → 번호별 평균에 반영
+String fromScanner;
+unsigned long scannerAt = 0;
+void handleScanner(const String& m) {
+  if (!m.startsWith("RSSI")) return;
+  scannerAt = millis();
+  int i = 4;
+  while (i < (int)m.length()) {
+    while (i < (int)m.length() && m[i] == ' ') i++;
+    int j = m.indexOf(' ', i); if (j < 0) j = m.length();
+    String tok = m.substring(i, j); i = j;
+    int a = tok.indexOf(':'), b = tok.indexOf(':', a + 1);
+    if (a < 1 || b < 0) continue;
+    int st = tok.substring(0, a).toInt(); float v = tok.substring(a + 1, b).toFloat(); int c = tok.substring(b + 1).toInt();
+    if (st < 1 || st > MAX_ST || c < 1 || v > -20 || v < -110) continue;
+    scanSum[st] += (long)lround(v * c); scanCnt[st] += c;
+  }
+}
+
 void loop() {
-  if (CAR_SCAN && scanDone) {                       // 스캔은 뒤에서 2초씩 계속 (키패드가 멈추지 않게)
+  if (USE_SCANNER) {
+    while (Serial1.available()) {
+      char c = Serial1.read();
+      if (c == '\n') { handleScanner(fromScanner); fromScanner = ""; }
+      else if (c != '\r' && fromScanner.length() < 200) fromScanner += c;
+    }
+    static unsigned long lastCollect = 0, lastWarn = 0;
+    if (millis() - lastCollect > 2000) {                 // 예전 2초 스캔과 같은 박자로 평균
+      lastCollect = millis(); collectScan();
+      if (state == ST_IDLE && !msgUntil) showIdle();
+    }
+    if (millis() - scannerAt > 5000 && millis() - lastWarn > 10000) {
+      lastWarn = millis();
+      Serial.printf("[ESP32 두 개] ESP32①에서 5초 넘게 신호가 안 옴 → 전원, GPIO17→GPIO%d 선, GND 연결 확인\n", SCANNER_RX);
+    }
+  }
+  if (CAR_SCAN && !USE_SCANNER && scanDone) {                       // 스캔은 뒤에서 2초씩 계속 (키패드가 멈추지 않게)
     collectScan(); scan->clearResults();
     scanDone = false; scan->start(2, onScanEnd, false);
     if (state == ST_IDLE && !msgUntil) showIdle();
@@ -603,7 +692,10 @@ void loop() {
     else if (c != '\r' && fromUsb.length() < 40) fromUsb += c;
   }
   if (msgUntil && millis() > msgUntil) { msgUntil = 0; if (state == ST_IDLE) showIdle(); }
-  if (millis() - lastReport > REPORT_MS && state != ST_FACING) { lastReport = millis(); reportPos(); }
+  // 장애물 대응 중(마지막 NOSE 후 2.5초 안)에는 보고를 미룸: 보고(HTTPS)가 길어지면 우노가 ACT를 기다리다 시간 초과됨
+  //  (단, 15초 넘게 못 보냈으면 그냥 보냄)
+  bool inEpisode = millis() - lastNoseAt < 2500;
+  if (millis() - lastReport > (inEpisode ? 15000UL : REPORT_MS) && state != ST_FACING) { lastReport = millis(); reportPos(); }
   // 와이파이가 끊겼거나 켤 때 핫스팟이 없었으면 15초마다 다시 연결 시도
   static unsigned long lastWifiTry = 0;
   if (strlen(WIFI_SSID) && WiFi.status() != WL_CONNECTED && millis() - lastWifiTry > 15000) {
