@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방 위치 측정</title>
+<style>
+  :root { --bg:#15171d; --panel:#1f222b; --line:#2b2f3a; --text:#dde1ea; --muted:#8a92a3;
+          --accent:#ff4d5a; --cyan:#4dd0e1; --ok:#5fd38d; --floor:#1b1e26; --grid:#262a34; --grid2:#30354200; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; padding:16px; }
+  .wrap { max-width: 1200px; margin: 0 auto; display:grid; gap:14px; }
+  h1 { font-size:18px; margin:0; border-left:4px solid var(--accent); padding-left:8px; }
+  p.lead { color:var(--muted); margin:4px 0 0; font-size:13px; line-height:1.6; }
+  main { display:grid; grid-template-columns: minmax(0, 1fr) 320px; gap:14px; align-items:start; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0; }
+  h2 { font-size:13px; color:var(--muted); margin:0 0 10px; font-weight:600; }
+  canvas { width:100%; display:block; touch-action:none; border-radius:6px; }
+  .side { display:grid; gap:14px; }
+  .big { font-size:26px; font-weight:700; font-variant-numeric: tabular-nums; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  label { font-size:13px; color:var(--muted); }
+  input[type=number] { background:#2a2e3a; color:var(--text); border:0; border-radius:6px; padding:6px 8px; width:72px; font-size:14px; font-variant-numeric: tabular-nums; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 12px; font-size:13px; cursor:pointer; }
+  button.ghost { background:#2a2e3a; color:var(--text); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums; font-size:13px; }
+  th, td { text-align:right; padding:5px 6px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  td b { color:var(--cyan); }
+  .muted { color:var(--muted); font-size:12px; }
+  #msg { color:var(--accent); font-size:12px; min-height:16px; }
+</style>
+</head>
+<body>
+<script src="/nav.js"></script>
+<div class="wrap">
+  <div>
+    <h1>방 위치 측정</h1>
+    <p class="lead">스테이션(S1~S4)을 끌어서 실제로 놓은 자리에 맞추거나, <b>자동 배치</b>로 스테이션끼리 잰 신호로 위치를 정하세요. 10cm 단위로 저장돼요.
+      빈 곳을 누르면 그 자리가 <b style="color:var(--ok)">실제 위치(초록 +)</b>로 찍히고, "오차 기록"을 누르면 추정 위치와 비교해요.</p>
+  </div>
+
+  <main>
+    <section>
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <div class="row">
+          <label for="w">가로(m)</label><input id="w" type="number" step="0.1" min="0.5" max="50">
+          <label for="h">세로(m)</label><input id="h" type="number" step="0.1" min="0.5" max="50">
+        </div>
+        <div class="row"><label><input type="checkbox" id="circles" checked> 거리 원 보기</label>
+          <label><input type="checkbox" id="links"> 스테이션끼리 신호 보기</label></div>
+      </div>
+      <div class="row" id="keyRow" hidden style="background:#3a2430;border:1px solid var(--accent);border-radius:8px;padding:8px 10px;margin-bottom:10px">
+        <label for="key" style="color:var(--text)">🔑 관리 키</label>
+        <input id="key" type="password" placeholder="Render의 DEVICE_KEY" style="width:180px;background:#2a2e3a;color:var(--text);border:0;border-radius:6px;padding:6px 8px">
+        <button type="button" id="keySave">저장</button>
+        <span class="muted">스테이션 위치를 바꾸려면 필요해요 (보기만 할 땐 필요 없음)</span></div>
+      <canvas id="c"></canvas>
+      <div id="msg"></div>
+
+    </section>
+
+    <div class="side">
+      <section id="carBox">
+        <h2>자동차 A <span class="muted" id="carInfo">신호 없음</span></h2>
+        <div class="big" id="carPos" style="font-size:20px">—</div>
+        <div class="muted" id="carSub" style="margin:4px 0 10px">차 ESP32(STATION_A)를 켜면 여기에 나타나요</div>
+        <div class="row" style="gap:6px;align-items:center;margin-bottom:8px">
+          <label for="carHead">차가 보는 쪽</label>
+          <select id="carHead" style="background:#2a2e3a;color:var(--text);border:0;border-radius:6px;padding:6px 8px">
+            <option value="N">↑ 위</option><option value="E">→ 오른쪽</option><option value="S">↓ 아래</option><option value="W">← 왼쪽</option>
+          </select>
+          <button type="button" id="carStop" class="ghost">■ 멈춤</button>
+        </div>
+        <div id="carGo" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"></div>
+        <div class="row" style="gap:6px;align-items:center;margin-top:8px">
+          <span class="muted" id="carSrc" style="flex:1">지도에서 A를 끌어 실제 자리에 놓으면 그 위치에서 출발해요</span>
+          <button type="button" id="carAuto" class="ghost" hidden>신호 위치로</button>
+        </div>
+        <div class="muted" id="carMsg" style="margin-top:8px">버튼을 누르면 5초 안에 차가 받아서 그 스테이션으로 가요. 키패드: 1~4 = S1~S4, '*' = 네모방 ↔ 신공학관 전환</div>
+      </section>
+
+      <section>
+        <h2>폰 추정 위치</h2>
+        <div class="big" id="est">신호 없음</div>
+        <div class="muted" id="estSub"></div>
+      </section>
+
+      <section>
+        <h2>자동 배치 <span class="muted" id="peerInfo"></span></h2>
+        <div class="row" style="margin-bottom:8px">
+          <button id="autoOnce" type="button">지금 자동 배치</button>
+          <label><input type="checkbox" id="autoOn"> 10초마다</label>
+        </div>
+        <div class="row" id="lockRow" hidden style="margin-bottom:8px;align-items:center">
+          <span id="lockTxt" style="color:#ffd43b;font-weight:600"></span>
+          <button id="unlock" type="button" class="ghost">고정 풀기</button>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <button id="rot" type="button" class="ghost">90° 회전</button>
+          <button id="flip" type="button" class="ghost">좌우 뒤집기</button>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <label>기준 거리</label>
+          <select id="refA"></select><span class="muted">–</span><select id="refB"></select>
+          <input id="refD" type="number" step="0.1" min="0.3" placeholder="m" style="width:60px">
+          <button id="refGo" type="button" class="ghost">적용</button>
+        </div>
+        <div class="muted" id="autoMsg">스테이션끼리 신호가 모이면(약 20초) 자동 배치를 누르세요. 멀리 떨어진 두 스테이션 사이를 줄자로 재서 넣으면 전체 크기가 맞춰져요.</div>
+      </section>
+
+      <section>
+        <h2>스테이션 (숫자로도 입력 가능)</h2>
+        <table>
+          <thead><tr><th></th><th>x(m)</th><th>y(m)</th><th>신호</th></tr></thead>
+          <tbody id="st"></tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>오차 기록 <span class="muted" id="avg"></span></h2>
+        <div class="row" style="margin-bottom:8px">
+          <span class="muted" id="actualTxt">실제 위치: 지도 빈 곳을 누르세요</span>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <button id="rec" type="button">오차 기록</button>
+          <button id="clear" type="button" class="ghost">지우기</button>
+        </div>
+        <table><thead><tr><th>#</th><th>실제</th><th>추정</th><th>오차</th></tr></thead>
+          <tbody id="log"></tbody></table>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const BASE_N = 4;    // 네모방 스테이션 수 (S1 ~ S4): 핫스팟에 스테이션 4개 + 자동차 1개
+let IDS = Array.from({ length: BASE_N }, (_, i) => `STATION_${String(i + 1).padStart(2, '0')}`);
+const num = id => parseInt(id.slice(8), 10);
+const lab = id => 'S' + num(id);
+const colorOf = (id, a = 1) => `hsla(${(num(id) - 1) * 360 / BASE_N * 0.97 + 185}, 70%, 62%, ${a})`;
+let peers = { links: [], last: null, auto: false, tx: -59 };
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const $ = id => document.getElementById(id);
+const r1 = v => Math.round(v * 10) / 10;
+
+let room = { width: 5, height: 4, stations: {} };
+let live = { estimate: null, parts: [] };
+let car = null;            // 자동차 A (STATION_A)
+let dragCar = false;       // 지도에서 A를 끄는 중
+function updateIds() {   // 서버에 위치가 있거나 신호가 들어온 스테이션까지 포함
+  const set = new Set(IDS);
+  Object.keys(room.stations || {}).forEach(id => set.add(id));
+  live.parts.forEach(p => set.add(p.id));
+  IDS = [...set].filter(id => num(id) <= BASE_N).sort((a, b) => num(a) - num(b));
+}
+let drag = null;           // 끌고 있는 스테이션 ID
+let pending = false;       // 저장 못 한 변경이 있음 (키 입력 대기)
+let actual = null;         // 실제 위치 {x,y}
+const log = [];
+
+// ---- 좌표 변환 (m ↔ 캔버스 픽셀) ----
+let S = 100, OX = 40, OY = 30;     // 1m 당 픽셀, 여백
+function layout() {
+  const cssW = c.clientWidth || 800;
+  const pad = 40;
+  S = (cssW - pad * 2) / room.width;
+  const cssH = room.height * S + pad + 34;
+  c.style.height = cssH + 'px';
+  const dpr = window.devicePixelRatio || 1;
+  c.width = cssW * dpr; c.height = cssH * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  OX = pad; OY = 26;
+}
+const px = (x, y) => [OX + x * S, OY + y * S];
+function toM(e) {
+  const r = c.getBoundingClientRect();
+  return { x: (e.clientX - r.left - OX) / S, y: (e.clientY - r.top - OY) / S };
+}
+
+function draw() {
+  layout();
+  const W = room.width, H = room.height;
+  ctx.clearRect(0, 0, c.width, c.height);
+  // 바닥
+  ctx.fillStyle = '#1b1e26'; ctx.fillRect(OX, OY, W * S, H * S);
+  // 격자: 10cm(화면이 넓을 때만), 50cm, 1m
+  const lines = (step, color, w) => {
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
+    for (let x = 0; x <= W + 1e-9; x += step) { const [a] = px(x, 0); ctx.moveTo(a, OY); ctx.lineTo(a, OY + H * S); }
+    for (let y = 0; y <= H + 1e-9; y += step) { const [, b] = px(0, y); ctx.moveTo(OX, b); ctx.lineTo(OX + W * S, b); }
+    ctx.stroke();
+  };
+  if (S * 0.1 >= 8) lines(0.1, '#20242d', 1);
+  lines(0.5, '#272b35', 1);
+  lines(1, '#343a47', 1);
+  ctx.strokeStyle = '#5a6172'; ctx.lineWidth = 2; ctx.strokeRect(OX, OY, W * S, H * S);
+  // 눈금 숫자
+  ctx.fillStyle = '#8a92a3'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let x = 0; x <= W + 1e-9; x += 1) ctx.fillText(x + 'm', OX + x * S, OY + H * S + 6);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let y = 0; y <= H + 1e-9; y += 1) ctx.fillText(y + 'm', OX - 6, OY + y * S);
+
+  // 스테이션끼리 신호 (선이 진할수록 가까움)
+  if ($('links').checked) for (const l of peers.links) {
+    const A = room.stations[l.a], B = room.stations[l.b]; if (!A || !B) continue;
+    const [a1, b1] = px(A.x, A.y), [a2, b2] = px(B.x, B.y);
+    ctx.strokeStyle = `rgba(160,170,190,${Math.min(0.7, Math.max(0.08, 1.2 / l.d))})`; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a2, b2); ctx.stroke();
+  }
+  // 거리 원
+  if ($('circles').checked) for (const p of live.parts) {
+    const s = room.stations[p.id]; if (!s) continue;
+    const [a, b] = px(s.x, s.y);
+    ctx.strokeStyle = colorOf(p.id, 0.4); ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.arc(a, b, p.d * S, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 실제 위치
+  if (actual) {
+    const [a, b] = px(actual.x, actual.y);
+    ctx.strokeStyle = '#5fd38d'; ctx.lineWidth = 3; ctx.beginPath();
+    ctx.moveTo(a - 10, b); ctx.lineTo(a + 10, b); ctx.moveTo(a, b - 10); ctx.lineTo(a, b + 10); ctx.stroke();
+    if (live.estimate) {
+      const [ea, eb] = px(live.estimate.x, live.estimate.y);
+      ctx.strokeStyle = '#5fd38d88'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(ea, eb); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  // 폰 추정
+  if (live.estimate) {
+    const [a, b] = px(live.estimate.x, live.estimate.y);
+    ctx.fillStyle = 'rgba(255,77,90,.25)'; ctx.beginPath(); ctx.arc(a, b, 18, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff4d5a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(a, b, 8, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  // 자동차 A: 가는 길(점선) + 차(주황 네모, 화살표 = 보는 쪽)
+  if (car && car.roomPos) {
+    const rp = car.route?.roomPath;
+    if (rp && rp.length > 1 && car.mode === 'room' && car.state !== 'IDLE') {
+      ctx.strokeStyle = '#ffa94d'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.beginPath();
+      rp.forEach(([x, y], i) => { const [a, b] = px(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (car.roomPos.sig && !dragCar) {               // 직접 정한 위치를 쓰는 중이면 신호 추정 위치는 옅은 점선 원으로
+      const [sa, sb] = px(car.roomPos.sig.x, car.roomPos.sig.y);
+      ctx.strokeStyle = '#ffa94d88'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(sa, sb, 14, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#ffa94daa'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText('신호', sa, sb + 17);
+    }
+    const [a, b] = px(car.roomPos.x, car.roomPos.y);
+    if (dragCar || car.roomPos.src === 'manual') {   // 끄는 중·직접 정한 위치: 흰 테두리
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(a, b, 30, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.save(); ctx.translate(a, b);
+    ctx.rotate({ N: 0, E: Math.PI / 2, S: Math.PI, W: -Math.PI / 2 }[car.heading] || 0);
+    ctx.fillStyle = '#f76707'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-12, -16, 24, 32, 5) : ctx.rect(-12, -16, 24, 32); ctx.fill(); ctx.stroke();   // 차 가로 15 × 세로 20cm 비율
+    ctx.fillStyle = '#fcc419'; for (const [wx, wy] of [[-18, -12], [14, -12], [-18, 4], [14, 4]]) ctx.fillRect(wx, wy, 4, 9);
+    if (car.heading) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(-7, -17); ctx.lineTo(7, -17); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.font = '700 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('A', a, b + 1);
+  }
+  // 스테이션
+  IDS.forEach(id => {
+    const s = room.stations[id]; if (!s) return;
+    const [a, b] = px(s.x, s.y);
+    if (peers.lock && peers.lock.sid === id) {   // 고정된 목적지: 노란 이중 테두리
+      ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(a, b, 26, 0, 7); ctx.stroke();
+      ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(a, b, 32, 0, 7); ctx.stroke();
+    }
+    const on = live.parts.some(p => p.id === id);                       // 폰(123/123) 신호를 재는 중
+    const carHears = !!(car && car.rssi && car.rssi[String(+id.slice(8))] != null);   // 차가 이 스테이션 신호를 듣는 중
+    ctx.fillStyle = on || carHears ? colorOf(id) : '#4a5060';
+    ctx.globalAlpha = on || !carHears ? 1 : 0.6;                          // 차만 들으면 살짝 옅게
+    ctx.strokeStyle = drag === id ? '#fff' : '#15171d'; ctx.lineWidth = drag === id ? 3 : 2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(a - 13, b - 13, 26, 26, 6) : ctx.rect(a - 13, b - 13, 26, 26); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#15171d'; ctx.font = '700 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = on || carHears ? '#15171d' : '#c9cfdb';
+    ctx.fillText(lab(id), a, b + 1);
+    if (drag === id) {
+      const t = `(${s.x.toFixed(1)}, ${s.y.toFixed(1)})`;
+      ctx.font = '600 13px system-ui'; const w = ctx.measureText(t).width + 12;
+      ctx.fillStyle = '#000c'; ctx.fillRect(a - w / 2, b - 42, w, 22);
+      ctx.fillStyle = '#fff'; ctx.fillText(t, a, b - 31);
+    }
+  });
+}
+
+function renderSide() {
+  const e = live.estimate;
+  $('est').textContent = e ? `(${e.x.toFixed(2)}, ${e.y.toFixed(2)}) m` : '신호 없음';
+  $('estSub').textContent = e ? `신호 받은 스테이션 ${live.parts.length}개${live.parts.length < 3 ? ' · 3개 이상이면 더 정확해요' : ''}` : '비콘 앱과 ESP32를 확인하세요';
+  const tb = $('st');
+  if (tb.dataset.ids !== IDS.join()) {
+    tb.dataset.ids = IDS.join();
+    tb.innerHTML = IDS.map(id => `<tr>
+      <td><b style="color:${colorOf(id)}">${lab(id)}</b></td>
+      <td><input type="number" step="0.1" min="0" data-id="${id}" data-k="x"></td>
+      <td><input type="number" step="0.1" min="0" data-id="${id}" data-k="y"></td>
+      <td class="sig" data-id="${id}"></td></tr>`).join('');
+    tb.querySelectorAll('input').forEach(inp => inp.onchange = () => {
+      const s = room.stations[inp.dataset.id] || (room.stations[inp.dataset.id] = { x: 0, y: 0 });
+      s[inp.dataset.k] = r1(+inp.value || 0); save();
+    });
+  }
+  tb.querySelectorAll('input').forEach(inp => {
+    if (document.activeElement !== inp) inp.value = room.stations[inp.dataset.id]?.[inp.dataset.k]?.toFixed(1) ?? '';
+  });
+  tb.querySelectorAll('.sig').forEach(td => {
+    const p = live.parts.find(p => p.id === td.dataset.id);
+    td.textContent = p ? `${p.rssi}dBm ≈${p.d.toFixed(1)}m` : '—';
+  });
+  if (document.activeElement !== $('w')) $('w').value = room.width.toFixed(1);
+  if (document.activeElement !== $('h')) $('h').value = room.height.toFixed(1);
+  renderPeers();
+  $('actualTxt').textContent = actual ? `실제 위치: (${actual.x.toFixed(1)}, ${actual.y.toFixed(1)}) m` : '실제 위치: 지도 빈 곳을 누르세요';
+}
+
+function renderPeers() {
+  const nLinks = peers.links.length;
+  const ids = new Set(peers.links.flatMap(l => [l.a, l.b]));
+  $('peerInfo').textContent = `· 스테이션 ${ids.size}개, 쌍 ${nLinks}개 측정 중`;
+  if (document.activeElement !== $('autoOn')) $('autoOn').checked = !!peers.auto;
+  // 목적지를 정하면 서버가 도착할 때까지 배치를 고정함
+  $('lockRow').hidden = !peers.lock;
+  if (peers.lock) $('lockTxt').textContent = `${lab(peers.lock.sid)} 목적지 · 도착할 때까지 배치 고정`;
+  for (const sel of [$('refA'), $('refB')]) {
+    if (sel.dataset.ids !== IDS.join()) {
+      const v = sel.value; sel.dataset.ids = IDS.join();
+      sel.innerHTML = IDS.map(id => `<option value="${id}">${lab(id)}</option>`).join('');
+      sel.value = v || (sel === $('refB') ? IDS[1] : IDS[0]);
+    }
+  }
+}
+function showLayout(r) {
+  if (!r) return;
+  const warn = r.warnings?.length ? ' · ' + r.warnings.slice(0, 3).join(' / ') : '';
+  const ref = r.ref ? ` · 기준 ${lab(r.ref.a)}–${lab(r.ref.b)} ${r.ref.d}m (크기 ×${r.scale})` : ' · 기준 거리 없음(크기는 신호 세기로만 추정)';
+  $('autoMsg').textContent = `${new Date(r.at).toLocaleTimeString()} 배치: 스테이션 ${r.stations}개, 쌍 ${r.pairs}개, 거리 잔차 ${r.rms}m${ref}${warn}`;
+}
+
+function render() { updateIds(); draw(); renderSide(); renderCar(); }
+
+// ---- 자동차 A ----
+const STATE_KO = { IDLE: '대기', SELECT: '목적지 고르는 중', ROUTING: '경로 계산 중', DRIVING: '주행 중' };
+function renderCar() {
+  const g = $('carGo');
+  const goIds = IDS.filter(id => room.stations && room.stations[id]);
+  if (g.dataset.ids !== goIds.join()) {
+    g.dataset.ids = goIds.join();
+    g.innerHTML = goIds.map(id => `<button type="button" data-go="${num(id)}" style="background:${colorOf(id)};color:#15171d;font-weight:700">${lab(id)}</button>`).join('');
+    g.querySelectorAll('button').forEach(b => b.onclick = () => carGo(b.dataset.go));
+  }
+  if (!car) { $('carInfo').textContent = '신호 없음'; $('carPos').textContent = '—'; $('carSub').textContent = '차 ESP32(STATION_A)를 켜면 여기에 나타나요'; return; }
+  const n = car.roomPos?.n || 0;
+  $('carInfo').textContent = `${car.mode === 'room' ? '네모방 모드' : '신공학관 모드'} · ${STATE_KO[car.state] || car.state || ''}`;
+  $('carPos').textContent = car.roomPos ? `(${car.roomPos.x.toFixed(1)}, ${car.roomPos.y.toFixed(1)}) m` : '위치 모름';
+  $('carSub').textContent = car.roomPos
+    ? `들리는 스테이션 ${n}개${n < 3 ? ' · 3개 이상 들려야 정확해요' : ''}${car.dest && car.mode === 'room' ? ' · 목적지 ' + lab(car.dest) : ''}${car.route?.route && car.mode === 'room' ? ' · ' + car.route.route : ''}`
+    : '차가 스테이션 신호를 못 듣고 있어요';
+  const src = car.roomPos?.src;
+  $('carSrc').textContent = src === 'manual' ? '📍 직접 정한 위치에서 출발해요 (A를 끌어 바꾸기)'
+    : src === 'arrive' ? '📍 지난 도착 지점에서 출발해요 (A를 끌어 바꾸기)'
+    : '지도에서 A를 끌어 실제 자리에 놓으면 그 위치에서 출발해요';
+  $('carAuto').hidden = !src;
+  if (car.heading && document.activeElement !== $('carHead') && !$('carHead').dataset.touched) $('carHead').value = car.heading;
+}
+$('carHead').onchange = () => { $('carHead').dataset.touched = '1'; };
+async function carCmd(body, okText) {
+  try {
+    const res = await fetch('/car/go', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Key': keyHeader() }, body: JSON.stringify(body) });
+    if (res.status === 401 || res.status === 403) { $('keyRow').hidden = false; $('carMsg').textContent = '차를 움직이려면 위 칸에 관리 키를 넣고 저장하세요.'; return; }
+    const d = await res.json();
+    $('carMsg').textContent = d.error || okText;
+  } catch (e) { $('carMsg').textContent = '서버에 연결할 수 없어요.'; }
+}
+function carGo(n) {
+  if (!car) { $('carMsg').textContent = '차가 연결돼 있지 않아요 (차 ESP32 전원·와이파이 확인).'; return; }
+  const h = $('carHead').value; delete $('carHead').dataset.touched;
+  carCmd({ to: +n, heading: h }, `S${n}(으)로 보내는 중… 차가 받으면 출발해요 (차가 보는 쪽: ${$('carHead').selectedOptions[0].text})`);
+}
+$('carStop').onclick = () => carCmd({ stop: true }, '멈춤 명령을 보냈어요.');
+async function carPos(body, okText) {
+  try {
+    const res = await fetch('/car/pos', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Key': keyHeader() }, body: JSON.stringify(body) });
+    if (res.status === 401 || res.status === 403) { $('keyRow').hidden = false; $('carMsg').textContent = '차 위치를 바꾸려면 위 칸에 관리 키를 넣고 저장하세요.'; return; }
+    const d = await res.json();
+    if (d.car) car = d.car;
+    $('carMsg').textContent = d.error || okText;
+  } catch (e) { $('carMsg').textContent = '서버에 연결할 수 없어요.'; }
+  render();
+}
+$('carAuto').onclick = () => carPos({ auto: true }, '차 위치를 다시 스테이션 신호로 추정해요.');
+
+function keyHeader() { let key = ''; try { key = localStorage.getItem('dgu-key') || ''; } catch (e) {} return key; }
+async function auto(body) {
+  try {
+    const res = await fetch('/room/auto', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Key': keyHeader() }, body: JSON.stringify(body) });
+    if (res.status === 401 || res.status === 403) { $('keyRow').hidden = false; $('autoMsg').textContent = '자동 배치를 하려면 관리 키가 필요해요.'; return; }
+    const d = await res.json();
+    if (d.error) { $('autoMsg').textContent = d.error; return; }
+    if (d.room) room = { width: d.room.width, height: d.room.height, stations: d.room.stations };
+    peers.auto = d.auto; peers.tx = d.tx;
+    if (d.at) showLayout(d); else $('autoMsg').textContent = d.auto ? '10초마다 자동 배치해요.' : '자동 갱신을 껐어요.';
+  } catch (e) { $('autoMsg').textContent = '서버에 연결할 수 없어요.'; }
+  render();
+}
+$('autoOnce').onclick = () => auto({ mode: 'once' });
+$('unlock').onclick = () => auto({ unlock: true }).then(() => { peers.lock = null; render(); });
+$('autoOn').onchange = () => auto({ mode: $('autoOn').checked ? 'on' : 'off' });
+$('refGo').onclick = () => {
+  const a = $('refA').value, b = $('refB').value, d = +$('refD').value;
+  if (a === b || !(d > 0.2)) { $('autoMsg').textContent = '서로 다른 두 스테이션과 거리(m)를 넣어 주세요.'; return; }
+  auto({ mode: 'once', ref: { a, b, d } });
+};
+// 신호로는 방향을 알 수 없으므로 실제 방에 맞게 돌리거나 뒤집기
+function transform(f) {
+  const ids = Object.keys(room.stations); if (!ids.length) return;
+  const P = ids.map(id => f(room.stations[id]));
+  const minX = Math.min(...P.map(p => p.x)), minY = Math.min(...P.map(p => p.y));
+  const maxX = Math.max(...P.map(p => p.x)), maxY = Math.max(...P.map(p => p.y));
+  const m = 0.5, W = Math.max(room.width, maxX - minX + 2 * m), H = Math.max(room.height, maxY - minY + 2 * m);
+  ids.forEach((id, i) => room.stations[id] = { x: r1(P[i].x - minX + m), y: r1(P[i].y - minY + m) });
+  room.width = r1(Math.ceil(Math.max(W, maxX - minX + 2 * m) * 10) / 10); room.height = r1(Math.ceil(Math.max(H, maxY - minY + 2 * m) * 10) / 10);
+  save();
+}
+$('rot').onclick = () => transform(s => ({ x: -s.y, y: s.x }));
+$('flip').onclick = () => transform(s => ({ x: -s.x, y: s.y }));
+$('links').onchange = draw;
+
+async function save() {
+  try {
+    let key = ''; try { key = localStorage.getItem('dgu-key') || ''; } catch (e) {}
+    const res = await fetch('/room', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Key': key }, body: JSON.stringify(room) });
+    if (res.status === 403) { $('msg').textContent = '인터넷 공유 링크에서는 위치를 바꿀 수 없어요. 노트북에서 바꿔 주세요.'; return; }
+    if (res.status === 401) { pending = true; $('keyRow').hidden = false; $('key').focus();
+      $('msg').textContent = key ? '관리 키가 틀렸어요. 위 칸에 다시 입력하고 저장을 누르세요.' : '위치를 저장하려면 위 칸에 관리 키를 입력하고 저장을 누르세요.'; return; }
+    if (!res.ok) { $('msg').textContent = '저장하지 못했어요 (' + res.status + ')'; return; }
+    const d = await res.json();
+    room = { width: d.width, height: d.height, stations: d.stations };
+    pending = false; $('keyRow').hidden = true;
+    $('msg').textContent = '저장했어요.'; setTimeout(() => { if ($('msg').textContent === '저장했어요.') $('msg').textContent = ''; }, 1500);
+  } catch (e) { $('msg').textContent = '서버에 연결할 수 없어요.'; }
+  render();
+}
+
+// ---- 끌기 ----
+c.addEventListener('pointerdown', e => {
+  const m = toM(e);
+  if (car && car.roomPos && car.state !== 'DRIVING' && Math.hypot(car.roomPos.x - m.x, car.roomPos.y - m.y) < 24 / S) {
+    dragCar = true; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; render(); return;   // 차 A 끌기
+  }
+  let hit = null, bd = 22 / S;
+  for (const id of IDS) {
+    const s = room.stations[id]; if (!s) continue;
+    const d = Math.hypot(s.x - m.x, s.y - m.y);
+    if (d < bd) { bd = d; hit = id; }
+  }
+  if (hit) { drag = hit; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; render(); return; }
+  if (m.x >= 0 && m.y >= 0 && m.x <= room.width && m.y <= room.height) { actual = { x: r1(m.x), y: r1(m.y) }; render(); }
+});
+c.addEventListener('pointermove', e => {
+  const m = toM(e);
+  if (dragCar) {
+    car.roomPos = { ...car.roomPos, x: r1(Math.min(Math.max(m.x, 0), room.width)), y: r1(Math.min(Math.max(m.y, 0), room.height)) };
+    draw(); return;
+  }
+  if (!drag) {
+    const near = IDS.some(id => { const s = room.stations[id]; return s && Math.hypot(s.x - m.x, s.y - m.y) < 22 / S; })
+      || (car && car.roomPos && Math.hypot(car.roomPos.x - m.x, car.roomPos.y - m.y) < 24 / S);
+    c.style.cursor = near ? 'grab' : 'crosshair'; return;
+  }
+  room.stations[drag] = { x: r1(Math.min(Math.max(m.x, 0), room.width)), y: r1(Math.min(Math.max(m.y, 0), room.height)) };
+  draw(); renderSide();
+});
+const endDrag = () => {
+  if (dragCar) {
+    dragCar = false; c.style.cursor = 'grab';
+    const { x, y } = car.roomPos;
+    carPos({ x, y }, `차 위치를 (${x.toFixed(1)}, ${y.toFixed(1)}) m로 정했어요. 다음 출발은 여기서 해요.`);
+    return;
+  }
+  if (!drag) return; drag = null; c.style.cursor = 'grab'; save();
+};
+c.addEventListener('pointerup', endDrag);
+c.addEventListener('pointercancel', endDrag);
+
+$('w').onchange = () => { room.width = r1(Math.max(0.5, +$('w').value || room.width)); save(); };
+$('h').onchange = () => { room.height = r1(Math.max(0.5, +$('h').value || room.height)); save(); };
+$('circles').onchange = draw;
+window.addEventListener('resize', draw);
+
+$('keySave').onclick = () => { try { localStorage.setItem('dgu-key', $('key').value); } catch (e) {} $('keyRow').hidden = true; save(); };
+
+// ---- 오차 기록 ----
+function renderLog() {
+  $('log').innerHTML = log.map((r, i) => `<tr><td>${i + 1}</td><td>(${r.a.x.toFixed(1)}, ${r.a.y.toFixed(1)})</td>
+    <td>(${r.e.x.toFixed(1)}, ${r.e.y.toFixed(1)})</td><td>${(r.err * 100).toFixed(0)}cm</td></tr>`).join('');
+  $('avg').textContent = log.length ? `· 평균 ${(log.reduce((s, r) => s + r.err, 0) / log.length * 100).toFixed(0)}cm (${log.length}회)` : '';
+}
+$('rec').onclick = () => {
+  if (!actual) { $('msg').textContent = '먼저 지도 빈 곳을 눌러 실제 위치를 찍어 주세요.'; return; }
+  if (!live.estimate) { $('msg').textContent = '폰 신호가 없어서 기록하지 못했어요.'; return; }
+  log.push({ a: { ...actual }, e: { ...live.estimate }, err: Math.hypot(actual.x - live.estimate.x, actual.y - live.estimate.y) });
+  $('msg').textContent = ''; renderLog();
+};
+$('clear').onclick = () => { log.length = 0; renderLog(); };
+
+// ---- 서버 연결 ----
+fetch('/health').then(r => r.json()).then(h => {
+  let k = ''; try { k = localStorage.getItem('dgu-key') || ''; } catch (e) {}
+  if (h.keyRequired && !k) $('keyRow').hidden = false;
+}).catch(() => {});
+fetch('/room').then(r => r.json()).then(d => {
+  room = { width: d.width, height: d.height, stations: d.stations };
+  live = { estimate: d.estimate, parts: d.parts || [] };
+  render();
+  fetch('/car').then(r => r.json()).then(c => { car = c; render(); }).catch(() => {});
+}).catch(() => { $('msg').textContent = '서버에 연결할 수 없어요. node server.js 를 실행하세요.'; render(); });
+if (typeof io !== 'undefined') io().on('update', d => {
+  if (!d.room) return;
+  live = { estimate: d.room.estimate, parts: d.room.parts || [] };
+  if (!dragCar) car = d.car || null;
+  if (!drag && !pending) room = { width: d.room.width, height: d.room.height, stations: d.room.stations };
+  if (d.peers) { const prevAt = peers.last?.at; peers = d.peers; if (d.peers.last && d.peers.last.at !== prevAt) showLayout(d.peers.last); }
+  render();
+});
+fetch('/peers').then(r => r.json()).then(p => { peers = p; if (p.last) showLayout(p.last); render(); }).catch(() => {});
+render();
+</script>
+</body>
+</html>
