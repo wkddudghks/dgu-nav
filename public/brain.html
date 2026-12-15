@@ -44,13 +44,12 @@
 <div class="wrap">
   <div>
     <h1>선충 커넥톰 장애물 회피 — 시뮬레이션 결과</h1>
-    <p class="lead" id="lead">불러오는 중…</p>
+    <p class="lead" id="lead" hidden></p>
   </div>
 
   <section>
     <h2>커넥톰이 차를 움직이는 방법</h2>
-    <p class="sub">길찾기와 주행은 그대로 두고, 앞이 막혔을 때 피할 방향만 선충 신경망이 정해요.</p>
-    <svg viewBox="0 0 1040 170" role="img" aria-label="초음파에서 바퀴까지 커넥톰 흐름">
+    <svg viewBox="0 0 1040 150" role="img" aria-label="초음파에서 바퀴까지 커넥톰 흐름">
       <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b95a1"/></marker></defs>
       <g font-size="14" fill="#191f28" text-anchor="middle">
         <g><rect x="10" y="40" width="170" height="90" rx="10" fill="none" stroke="#b0b8c1"/><text x="95" y="76" font-weight="600">초음파 센서</text><text x="95" y="100" font-size="12.5" fill="#8b95a1">앞 30cm 안에 장애물</text></g>
@@ -62,20 +61,17 @@
       <g stroke="#8b95a1" stroke-width="1.5" fill="none">
         <path d="M180 85H216" marker-end="url(#ar)"/><path d="M410 85H446" marker-end="url(#ar)"/><path d="M650 85H686" marker-end="url(#ar)"/><path d="M850 85H886" marker-end="url(#ar)"/>
       </g>
-      <text x="550" y="162" font-size="12" fill="#8b95a1" text-anchor="middle">학습 모드: 켜진 뉴런 패턴 → 출력 연결 → 4가지 동작 중 선택, 결과(닿음 −1 / 트임 +1)로 출력 연결만 수정</text>
     </svg>
   </section>
 
   <div class="grid2">
     <section>
       <h2>도착·탈출 성공률</h2>
-      <p class="sub">모드마다 100회(학습은 3개체 × 100회). 일반 복도 = 장애물 2개 있는 ㄱ자 복도, ㄷ자 = 막다른 곳 탈출.</p>
       <div class="legend" id="lgA"></div>
       <div id="chartA"></div>
     </section>
     <section>
       <h2>주행 1회당 충돌 횟수</h2>
-      <p class="sub">낮을수록 안전. 같은 100회 실험의 평균이에요.</p>
       <div class="legend" id="lgB"></div>
       <div id="chartB"></div>
     </section>
@@ -83,7 +79,7 @@
 
   <section id="s2r" hidden>
     <h2>가상 ㄷ자 학습 → 실제 차 적용 준비</h2>
-    <p class="sub" id="s2rSub"></p>
+    <p class="sub" id="s2rSub" hidden></p>
     <div class="grid2">
       <div>
         <div class="legend"><span><i style="background:var(--rule)"></i>일반 복도</span><span><i style="background:var(--learn)"></i>ㄷ자 탈출</span><span style="color:var(--muted)">◆ = 차에 넣을 시점</span></div>
@@ -91,21 +87,19 @@
       </div>
       <div>
         <table id="s2rTable"></table>
-        <p class="note" id="s2rNote"></p>
+        <p class="note" id="s2rNote" hidden></p>
       </div>
     </div>
   </section>
 
   <section>
     <h2>판단 1번에 드는 계산량</h2>
-    <p class="sub">장애물을 만나 피할 방향을 정할 때의 덧셈·비교 횟수(평균). 규칙은 비교 1번이면 끝나요.</p>
     <div id="chartD"></div>
   </section>
 
   <section>
     <h2>숫자로 보기</h2>
     <table id="tbl"></table>
-    <p class="note">시뮬레이션: worm/compare3.py (2cm 격자, 초음파 잡음 ±2cm). 커넥톰 데이터: Busbice 외(2014) GoPiGo Connectome (GPL-2). 학습 모드: 초파리 버섯체 방식(커넥톰 고정, 출력 연결만 보상으로 수정).</p>
   </section>
 </div>
 <div class="tip" id="tip"></div>

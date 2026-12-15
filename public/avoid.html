@@ -68,8 +68,6 @@
 <div class="wrap">
   <div>
     <h1>장애물 대응 설정</h1>
-    <p class="lead">길찾기·주행은 그대로 두고, <b>앞 초음파가 막혔을 때</b> 어떻게 피할지 고르고 값을 바꿔요.
-      저장하면 차가 다음 위치 보고(5초 이내) 때 받아서 적용해요. 주행 중이면 멈춘 뒤 적용돼요.</p>
   </div>
 
   <section>
@@ -78,26 +76,22 @@
 
   <section>
     <h2>대응 방식</h2>
-    <p class="sub">차가 실제로 쓸 방식 하나를 골라요.</p>
     <div class="modes" id="modes"></div>
   </section>
 
   <div class="panels">
     <section class="panel" data-m="R" style="--c:var(--R)">
       <h2>기존 (규칙) <span class="tag">R</span></h2>
-      <p class="sub">물러남 → 넓은 쪽으로 돌기 → 앞으로 → 원래 방향 복귀. 병합 모드의 탈출에도 이 값을 써요.</p>
       <div id="f-R"></div>
       <div class="seq" id="seq-R"></div>
     </section>
     <section class="panel" data-m="W" style="--c:var(--W)">
       <h2>커넥톰 <span class="tag">W</span></h2>
-      <p class="sub">코 감각뉴런 자극 → 397개 뉴런 → 왼쪽/오른쪽 근육 합으로 동작을 고름. 학습 모드도 이 커넥톰을 써요.</p>
       <div id="f-W"></div>
       <div class="seq" id="seq-W"></div>
     </section>
     <section class="panel" data-m="H" style="--c:var(--H)">
       <h2>병합 <span class="tag">H</span></h2>
-      <p class="sub">평소엔 커넥톰이 고르고, 너무 가까우면 먼저 물러나며, 오래 갇히면 규칙으로 탈출해요.</p>
       <div id="f-H"></div>
       <div class="seq" id="seq-H"></div>
     </section>
@@ -107,9 +101,9 @@
     <h2>공통 · 도착 · 학습</h2>
     <div class="two">
       <div style="--c:var(--axis)"><div id="f-C"></div>
-        <label class="toggle"><input type="checkbox" id="faceStart"> 도착하면 출발 전 방향으로 돌아서기 <span class="note">(자이로 MPU6050으로 누적 회전각을 0°로 되돌림 → 다음 출발 때 방향을 다시 안 정해도 됨)</span></label></div>
+        <label class="toggle"><input type="checkbox" id="faceStart"> 도착하면 출발 전 방향으로 돌아서기</label></div>
       <div style="--c:var(--L)">
-        <label class="toggle"><input type="checkbox" id="learnOn"> 학습 모드(L)에서 현실 학습 켜기 <span class="note">(끄면 시뮬레이션에서 배운 값 그대로 시험)</span></label>
+        <label class="toggle"><input type="checkbox" id="learnOn"> 학습 모드(L)에서 현실 학습 켜기</label>
         <div class="carbox" style="margin-top:14px">
           <svg width="86" height="80" viewBox="0 0 86 80" aria-label="차 크기 가로 15cm, 세로 20cm">
             <rect x="6" y="10" width="42" height="56" rx="6" fill="none" stroke="#8b95a1" stroke-width="2"/>
@@ -117,7 +111,7 @@
             <text x="27" y="78" text-anchor="middle" font-size="11" fill="#8b95a1">15cm</text>
             <text x="54" y="42" font-size="11" fill="#8b95a1">20cm</text>
           </svg>
-          <p class="note">차 크기 가로 15cm × 세로 20cm. 아래 거리 예상은 속도 <span id="spd">20</span>cm/s,
+          <p class="note" hidden>차 크기 가로 15cm × 세로 20cm. 아래 거리 예상은 속도 <span id="spd">20</span>cm/s,
             90° 회전 <span id="t90">0.9</span>초 기준이에요 (TEST SPEED, TEST GYRO로 잰 값으로 바꾸면 더 정확).</p>
         </div>
       </div>

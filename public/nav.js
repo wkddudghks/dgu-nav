@@ -3,14 +3,17 @@
 //  밝은 화면(토스 스타일)과 Pretendard 글꼴도 여기서 모든 페이지에 적용
 (function () {
   const PAGES = [
-    { href: '/room.html',    match: ['/', '/room.html'], label: '실험 공간', sub: '스테이션 배치' },
-    { href: '/phone.html',   match: ['/phone.html'],     label: '내 폰 위치', sub: '' },
-    { href: '/car.html',     match: ['/car.html'],       label: '자동차 부르기', sub: '' },
-    { href: '/index.html',   match: ['/index.html'],     label: '신공학관 길찾기', sub: '6층' },
-    { href: '/results.html', match: ['/results.html'],   label: '주행 기록', sub: '' },
-    { href: '/brain.html',   match: ['/brain.html'],     label: '커넥톰 비교', sub: '' },
-    { href: '/worm.html',    match: ['/worm.html'],      label: '커넥톰 판단', sub: '' },
-    { href: '/avoid.html',   match: ['/avoid.html'],     label: '장애물 대응', sub: '' },
+    { href: '/room.html',    match: ['/', '/room.html'], label: '실험 공간' },
+    { href: '/phone.html',   match: ['/phone.html'],     label: '내 폰 위치' },
+    { href: '/car.html',     match: ['/car.html'],       label: '자동차 부르기' },
+    { href: '/index.html',   match: ['/index.html'],     label: '신공학관 길찾기' },
+    { href: '/avoid.html',   match: ['/avoid.html'],     label: '장애물 대응' },
+  ];
+  // 개선 방안: 따로 묶어서 하나의 메뉴로 보여 주고, 들어가면 아래에 하위 탭이 나옴
+  const IMPROVE = [
+    { href: '/brain.html',   match: ['/brain.html'],     label: '커넥톰 비교' },
+    { href: '/worm.html',    match: ['/worm.html'],      label: '커넥톰 판단' },
+    { href: '/results.html', match: ['/results.html'],   label: '주행 기록' },
   ];
   const here = location.pathname;
   const css = `
@@ -30,6 +33,16 @@
     input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:20px; height:20px; border-radius:50%; background:#fff;
       border:0; box-shadow:0 0 0 5px var(--c, var(--W, #3182f6)) inset, 0 1px 4px rgba(0,0,0,.15); cursor:pointer; }
     input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%; background:#fff; border:5px solid var(--c, var(--W, #3182f6)); cursor:pointer; }
+    .dgu-nav .sep { width:1px; height:20px; background:#e5e8eb; margin:0 6px; flex:none; }
+    .dgu-nav a.imp { color:#6b7684; }
+    .dgu-nav a.imp b { display:inline-block; font-size:11px; font-weight:700; color:#3182f6; background:#e8f3ff; border-radius:6px; padding:2px 6px; margin-right:2px; }
+    .dgu-nav a.imp.on b { background:#3182f6; color:#fff; }
+    .dgu-sub { display:flex; align-items:center; gap:10px; padding:12px 16px 0; max-width:1232px; margin:0 auto; flex-wrap:wrap; }
+    .dgu-sub.in { padding:0; margin:0 0 4px; max-width:none; }
+    .dgu-sub .eyebrow { font-size:14px; font-weight:700; color:#3182f6; }
+    .dgu-sub .seg { display:inline-flex; background:#e5e8eb; border-radius:12px; padding:3px; gap:2px; }
+    .dgu-sub .seg a { padding:7px 14px; border-radius:10px; font-size:14px; font-weight:600; color:#6b7684; text-decoration:none; white-space:nowrap; }
+    .dgu-sub .seg a.on { background:#fff; color:#191f28; box-shadow:0 1px 3px rgba(0,0,0,.08); }
     @media (max-width: 560px) { .dgu-nav a small { display:none; } .dgu-nav .brand { display:none; } }
   `;
   if (!document.querySelector('link[data-pretendard]')) {
@@ -43,9 +56,22 @@
   document.head.appendChild(style);
   const nav = document.createElement('nav');
   nav.className = 'dgu-nav';
-  nav.innerHTML = '<span class="brand"><i>DGU</i> 길안내</span>' + PAGES.map(p =>
-    `<a href="${p.href}" class="${p.match.includes(here) ? 'on' : ''}">${p.label}${p.sub ? ` <small>${p.sub}</small>` : ''}</a>`).join('');
+  const link = p => `<a href="${p.href}" class="${p.match.includes(here) ? 'on' : ''}">${p.label}</a>`;
+  const inImprove = IMPROVE.some(p => p.match.includes(here));
+  nav.innerHTML = '<span class="brand"><i>DGU</i> 길안내</span>' + PAGES.map(link).join('')
+    + '<span class="sep"></span>'
+    + `<a href="${IMPROVE[0].href}" class="imp ${inImprove ? 'on' : ''}">개선 방안 <small>커넥톰, 주행 기록</small></a>`;
   document.body.prepend(nav);
+  if (inImprove) {   // 개선 방안 페이지: 하위 탭
+    const sub = document.createElement('div');
+    sub.className = 'dgu-sub';
+    sub.innerHTML = '<span class="eyebrow">개선 방안</span><span class="seg">' + IMPROVE.map(link).join('') + '</span>';
+    nav.after(sub);
+    document.addEventListener('DOMContentLoaded', () => {   // 본문 폭에 맞춰 본문 맨 위로 옮김
+      const host = document.querySelector('.wrap');
+      if (host) { sub.classList.add('in'); host.prepend(sub); }
+    });
+  }
   // 페이지 body에 여백(padding)이 있으면 막대를 화면 끝까지 늘림
   const cs = getComputedStyle(document.body);
   const pt = parseFloat(cs.paddingTop) || 0, pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;

@@ -75,8 +75,6 @@
 <div class="wrap">
   <div>
     <h1>커넥톰 판단 과정</h1>
-    <p class="lead">차 앞 초음파가 장애물을 보면 선충 커넥톰(뉴런·근육 397개, 연결 3,733개)이 어떻게 동작을 고르는지 단계별로 보여 줘요.
-      차 ESP32와 <b>같은 연결·같은 가중치·같은 계산</b>을 브라우저에서 그대로 돌려요.</p>
   </div>
 
   <section>
@@ -88,13 +86,13 @@
       <span id="carPill" class="pill">차 상태 확인 중…</span>
       <span class="pill" id="thPill">문턱 30</span>
       <span style="flex:1"></span>
-      <span class="muted" id="srcHelp">버튼을 눌러 "앞에 장애물이 있을 때" 한 번의 판단을 재생해요.</span>
+      <span class="muted" id="srcHelp" hidden>버튼을 눌러 "앞에 장애물이 있을 때" 한 번의 판단을 재생해요.</span>
     </div>
   </section>
 
   <div class="grid">
     <section>
-      <h2>뉴런 지도 <span class="muted" id="netSub">왼쪽 코 감각뉴런 → 오른쪽 근육 순서 (연결 단계별 배치)</span></h2>
+      <h2>뉴런 지도 <span class="muted" id="netSub" hidden>왼쪽 코 감각뉴런 → 오른쪽 근육 순서 (연결 단계별 배치)</span></h2>
       <canvas id="net" width="1000" height="560" aria-label="커넥톰 뉴런 지도"></canvas>
       <div class="legend">
         <span><i style="background:var(--nose)"></i>코 감각뉴런 (자극)</span>
@@ -137,19 +135,12 @@
   </div>
 
   <section>
-    <h2>판단 기록 <span class="muted">같은 자극이어도 뉴런에 남은 값 때문에 판단이 달라져요 — 규칙 방식과 가장 큰 차이</span></h2>
+    <h2>판단 기록</h2>
     <div class="tablewrap"><table>
       <thead><tr><th>#</th><th>출처</th><th>시각</th><th>방식</th><th class="num">앞</th><th class="num">왼/오</th><th class="num">발화</th><th class="num">L</th><th class="num">R</th><th>동작</th></tr></thead>
       <tbody id="hist"><tr><td colspan="10" class="muted">아직 판단이 없어요.</td></tr></tbody>
     </table></div>
   </section>
-
-  <div class="note">
-    <b>읽는 법</b> — ① 앞이 30cm 안쪽이면 ② 코 감각뉴런 10개(FLP·ASH·IL1V·OLQ)에 자극이 들어가고 ③ 쌓인 값이 문턱을 넘은 뉴런이 발화해서 다음 뉴런으로 신호를 넘겨요.
-    ④ 몸통 왼쪽·오른쪽 근육 값을 더해서 ⑤ 둘 다 + 면 전진, 둘 다 − 면 후진, 한쪽만 + 면 그 반대쪽으로 회전, 둘 다 0이면 멈춰서 기다려요 (Busbice 외 2014, GoPiGo 커넥톰 방식).
-    <br><b>커넥톰(W)·병합(H) 방식</b>은 거리와 상관없이 코 전체를 같은 세기로 자극해요. 그래서 처음 몇 번은 값이 덜 쌓여 "멈춤"이 나오고, 자극이 쌓일수록 전진·후진·회전이 섞여 나와요.
-    <b>학습(L)</b>은 장애물이 가까운 쪽 코만 자극하고, 시뮬레이션에서 배운 출력 연결로 4가지 동작 중 하나를 골라요 (실제 차 기록에서만 보여요).
-  </div>
 </div>
 <div id="tip"></div>
 
