@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DGU 실내 내비게이션</title>
+<title>신공학관 길찾기</title>
 <style>
-  :root { --bg:#15171d; --panel:#1f222b; --line:#2b2f3a; --room:#1d2029; --text:#dde1ea; --muted:#8a92a3;
-          --accent:#ff4d5a; --cyan:#4dd0e1; --stair:#4a3b26; --ev:#234a3c; --wc:#2c303a; }
+  :root { --bg:#f2f4f6; --panel:#ffffff; --line:#e5e8eb; --room:#ffffff; --text:#191f28; --muted:#8b95a1;
+          --accent:#3182f6; --cyan:#3182f6; --stair:#fff3db; --ev:#dff7ee; --wc:#eef0f3; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:16px; margin:0; border-left:4px solid var(--accent); padding-left:8px; }
-  .tabs button { background:#2a2e3a; color:var(--muted); border:0; padding:6px 14px; border-radius:6px; cursor:pointer; font-size:14px; }
+  .tabs button { background:#f2f4f6; color:var(--muted); border:0; padding:6px 14px; border-radius:6px; cursor:pointer; font-size:14px; }
   .tabs button.on { background:var(--accent); color:#fff; }
   .tabs button.here::after { content:" ●"; color:var(--cyan); }
   select, label { font-size:14px; }
-  select { background:#2a2e3a; color:var(--text); border:0; padding:6px 10px; border-radius:6px; }
+  select { background:#f2f4f6; color:var(--text); border:0; padding:6px 10px; border-radius:6px; }
   label { color:var(--muted); display:flex; gap:6px; align-items:center; cursor:pointer; }
   main { display:grid; grid-template-columns: 1fr 280px; }
   #wrap { overflow:auto; }
@@ -31,23 +31,29 @@
   #demoHint { color:var(--accent); font-size:12px; margin-top:6px; display:none; }
   @media (max-width: 800px) { main { grid-template-columns: 1fr; } aside { border-left:0; border-top:1px solid var(--line); } }
 </style>
+<style>
+  body { background:#f2f4f6; }
+  section { border:0 !important; border-radius:20px !important; }
+  h1 { letter-spacing:-0.02em; }
+  button { font-family:inherit; border-radius:10px; }
+</style>
 </head>
 <body>
 <script src="/nav.js"></script>
 <header>
-  <h1 id="title">신공학관 내비게이션</h1>
+  <h1 id="title">신공학관 길찾기</h1>
   <div class="tabs" id="tabs"></div>
   <select id="dest"></select>
-  <label><input type="checkbox" id="demo"> 데모 모드</label>
+  <label><input type="checkbox" id="demo"> 체험 모드</label>
 </header>
 <main>
   <div id="wrap"><canvas id="map" width="1620" height="700"></canvas></div>
   <aside>
-    <h2>현재 위치</h2>
-    <div id="where">신호 대기 중…</div>
-    <div id="demoHint">지도에서 복도 지점을 클릭하면 그 위치에 있는 것처럼 동작해요.</div>
-    <h2>길 안내</h2>
-    <ol id="steps"><li>목적지를 선택하세요</li></ol>
+    <h2>지금 있는 곳</h2>
+    <div id="where">위치를 찾고 있어요</div>
+    <div id="demoHint">지도에서 복도를 누르면 그 자리에 있는 것처럼 보여 줘요.</div>
+    <h2>가는 길</h2>
+    <ol id="steps"><li>어디로 갈지 골라 주세요</li></ol>
     <h2>스테이션 신호</h2>
     <div id="rssi"></div>
   </aside>
@@ -66,7 +72,7 @@ fetch('map.json').then(r => r.json()).then(init);
 
 function init(map) {
   M = map;
-  document.getElementById('title').textContent = `${M.building} 내비게이션`;
+  document.getElementById('title').textContent = `${M.building} 길찾기`;
   nodeById = Object.fromEntries(M.nodes.map(n => [n.id, n]));
   adj = {};
   for (const [a, b, w] of M.edges) {
@@ -85,7 +91,7 @@ function init(map) {
     tabs.appendChild(b);
   }
   const sel = document.getElementById('dest');
-  sel.add(new Option('목적지 선택', ''));
+  sel.add(new Option('어디로 갈까요?', ''));
   const groups = {};
   for (const d of M.destinations) {
     const f = d.floor ?? nodeById[d.node].floor;
@@ -126,14 +132,14 @@ function instructions(r, destName) {
   for (let i = 1; i < r.path.length; i++) {
     const a = nodeById[r.path[i - 1]], b = nodeById[r.path[i]];
     if (a.floor !== b.floor) {
-      if (seg > 0.5) out.push({ t: `${a.label ?? '복도'} 쪽으로 약 ${Math.round(seg)}m 이동` });
+      if (seg > 0.5) out.push({ t: `${a.label ?? '복도'} 쪽으로 ${Math.round(seg)}m 가세요` });
       const how = /엘리베이터/.test(a.label ?? '') ? '엘리베이터' : (a.label ?? '계단');
-      out.push({ t: `${how}로 ${b.floor}층 ${b.floor > a.floor ? '올라가기' : '내려가기'}`, floor: true });
+      out.push({ t: `${how}로 ${b.floor}층까지 ${b.floor > a.floor ? '올라가세요' : '내려가세요'}`, floor: true });
       seg = 0;
     } else seg += Math.hypot(a.x - b.x, a.y - b.y) / M.pxPerM;
   }
-  if (seg > 0.5) out.push({ t: `약 ${Math.round(seg)}m 직진` });
-  out.push({ t: `${destName} 도착` });
+  if (seg > 0.5) out.push({ t: `${Math.round(seg)}m 직진하세요` });
+  out.push({ t: `${destName}에 도착해요` });
   return out;
 }
 
@@ -159,7 +165,7 @@ function render() {
     if (A.floor === viewFloor && B.floor === viewFloor) { ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); }
   }
   // 방
-  const colors = { stair: css('--stair'), ev: css('--ev'), wc: css('--wc'), court: '#1a2a24', void: '#181b22' };
+  const colors = { stair: css('--stair'), ev: css('--ev'), wc: css('--wc'), court: '#e6f7ef', void: '#e5e8eb' };
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const rm of floor.rooms) {
     const cx = rm.cx ?? rm.x + rm.w / 2, cy = rm.cy ?? rm.y + rm.h / 2;
@@ -167,11 +173,11 @@ function render() {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(rm.angle || 0);
     ctx.fillStyle = isDest ? css('--accent') : (colors[rm.type] ?? css('--room'));
     ctx.fillRect(-rm.w / 2, -rm.h / 2, rm.w, rm.h);
-    ctx.strokeStyle = '#2f3440'; ctx.lineWidth = 1; ctx.strokeRect(-rm.w / 2, -rm.h / 2, rm.w, rm.h);
+    ctx.strokeStyle = '#d1d6db'; ctx.lineWidth = 1; ctx.strokeRect(-rm.w / 2, -rm.h / 2, rm.w, rm.h);
     if (rm.type === 'void') { ctx.beginPath(); ctx.moveTo(-rm.w/2,-rm.h/2); ctx.lineTo(rm.w/2,rm.h/2); ctx.moveTo(rm.w/2,-rm.h/2); ctx.lineTo(-rm.w/2,rm.h/2); ctx.stroke(); }
     ctx.restore();
     if (!rm.name) continue;
-    ctx.fillStyle = isDest ? '#fff' : (rm.type === 'stair' ? '#f5c15b' : rm.type === 'ev' ? '#5ff0c0' : '#9aa3b5');
+    ctx.fillStyle = isDest ? '#fff' : (rm.type === 'stair' ? '#c77700' : rm.type === 'ev' ? '#0ca678' : '#6b7684');
     const size = Math.min(rm.w, rm.h) < 70 ? 11 : 14;
     ctx.font = `600 ${size}px system-ui, sans-serif`;
     const words = rm.name.length > 5 && rm.w < 100 ? rm.name.split(' ') : [rm.name];
@@ -192,7 +198,7 @@ function render() {
   for (const [sid, nid] of Object.entries(M.stations)) {
     const n = nodeById[nid]; if (n.floor !== viewFloor) continue;
     const on = lastStatus[sid] != null;
-    ctx.fillStyle = on ? css('--cyan') : '#3a4050';
+    ctx.fillStyle = on ? css('--cyan') : '#d1d6db';
     ctx.beginPath(); ctx.arc(n.x, n.y - 24, 5, 0, 7); ctx.fill();
     ctx.font = '11px ui-monospace, monospace'; ctx.fillText(sid.replace('STATION_', 'S'), n.x, n.y - 36);
   }
@@ -212,13 +218,13 @@ function render() {
     const n = nodeById[car.node];
     ctx.fillStyle = '#ff9f43'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
     ctx.fillRect(n.x + 14, n.y - 14, 28, 28); ctx.strokeRect(n.x + 14, n.y - 14, 28, 28);
-    ctx.fillStyle = '#15171d'; ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#191f28'; ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('A', n.x + 28, n.y + 1);
   }
   // 현재 위치
   if (here && nodeById[here].floor === viewFloor) {
     const n = nodeById[here];
-    ctx.fillStyle = 'rgba(255,77,90,.25)'; ctx.beginPath(); ctx.arc(n.x, n.y, 26, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(49,130,246,.18)'; ctx.beginPath(); ctx.arc(n.x, n.y, 26, 0, 7); ctx.fill();
     ctx.fillStyle = css('--accent'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(n.x, n.y, 12, 0, 7); ctx.fill(); ctx.stroke();
   }
@@ -226,13 +232,13 @@ function render() {
   // 사이드 패널
   document.getElementById('where').textContent = here
     ? `${nodeById[here].floor}층 · ${nodeById[here].label ?? nearestRoom(here)} 근처`
-    : '신호 대기 중…';
+    : '위치를 찾고 있어요';
   const steps = document.getElementById('steps');
-  if (!dest) steps.innerHTML = '<li>목적지를 선택하세요</li>';
+  if (!dest) steps.innerHTML = '<li>어디로 갈지 골라 주세요</li>';
   else if (!here) steps.innerHTML = '<li>현재 위치를 찾는 중이에요</li>';
-  else if (!r) steps.innerHTML = '<li>경로를 찾을 수 없어요 (map.json의 edges 확인)</li>';
+  else if (!r) steps.innerHTML = '<li>가는 길을 찾지 못했어요</li>';
   else steps.innerHTML = instructions(r, destName).map(s => `<li class="${s.floor ? 'floorchange' : ''}">${s.t}</li>`).join('')
-       + `<li style="list-style:none;color:var(--muted);margin-left:-18px">총 약 ${Math.round(r.meters)}m</li>`;
+       + `<li style="list-style:none;color:var(--muted);margin-left:-18px">모두 ${Math.round(r.meters)}m예요</li>`;
   document.getElementById('rssi').innerHTML = Object.keys(M.stations).map(id =>
     `<span title="${M.stationNotes?.[id] ?? ''}">${id === liveStation ? '<b>' : ''}${id} (${nodeById[M.stations[id]].floor}F): ${lastStatus[id] ?? '--'} dBm${lastDist[id] != null ? ` (약 ${lastDist[id]}m)` : ''}${id === liveStation ? ' ◀</b>' : ''}</span>`
   ).join('<br>');

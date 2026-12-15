@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>장애물 대응 설정</title>
 <style>
-  :root { --bg:#15171d; --panel:#1f222b; --line:#2b2f3a; --axis:#4a5060; --text:#dde1ea; --muted:#8a92a3;
-          --R:#339af0; --W:#f06595; --H:#9775fa; --L:#e8590c; --ok:#51cf66; --warn:#fcc419; }
+  :root { --bg:#f2f4f6; --panel:#ffffff; --line:#e5e8eb; --axis:#b0b8c1; --text:#191f28; --muted:#8b95a1;
+          --R:#339af0; --W:#f06595; --H:#9775fa; --L:#e8590c; --ok:#51cf66; --warn:#f59f00; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; padding:16px; }
   .wrap { max-width:980px; margin:0 auto; display:grid; gap:14px; }
@@ -16,15 +16,15 @@
   h2 { font-size:15px; margin:0 0 4px; display:flex; align-items:center; gap:8px; }
   .sub { color:var(--muted); font-size:12.5px; margin:0 0 12px; line-height:1.5; }
   .status { display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:13.5px; }
-  .pill { padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:#171920; white-space:nowrap; }
+  .pill { padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:#f9fafb; white-space:nowrap; }
   .pill.ok { border-color:var(--ok); color:var(--ok); }
   .pill.warn { border-color:var(--warn); color:var(--warn); }
   .modes { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
   @media (max-width: 720px) { .modes { grid-template-columns: 1fr 1fr; } }
-  .mode { text-align:left; background:#171920; border:2px solid var(--line); border-radius:10px; padding:12px; color:var(--text); cursor:pointer; font:inherit; }
+  .mode { text-align:left; background:#f9fafb; border:2px solid var(--line); border-radius:10px; padding:12px; color:var(--text); cursor:pointer; font:inherit; }
   .mode b { display:block; font-size:15px; margin-bottom:4px; }
   .mode span { color:var(--muted); font-size:12px; line-height:1.45; }
-  .mode.on { border-color:var(--c); background:color-mix(in srgb, var(--c) 14%, #171920); }
+  .mode.on { border-color:var(--c); background:color-mix(in srgb, var(--c) 14%, #f9fafb); }
   .mode .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--c); margin-right:6px; }
   .panels { display:grid; grid-template-columns: repeat(3, 1fr); gap:14px; }
   @media (max-width: 860px) { .panels { grid-template-columns: 1fr; } }
@@ -35,11 +35,11 @@
   .field { display:grid; grid-template-columns: 1fr 92px; align-items:center; gap:4px 10px; margin:10px 0; }
   .field label { font-size:13px; }
   .field small { grid-column: 1 / -1; color:var(--muted); font-size:11.5px; }
-  .field input[type=number] { width:100%; background:#101218; color:var(--text); border:1px solid var(--axis); border-radius:6px; padding:6px 8px; font:inherit; font-size:14px; text-align:right; font-variant-numeric: tabular-nums; }
+  .field input[type=number] { width:100%; background:#ffffff; color:var(--text); border:1px solid var(--axis); border-radius:6px; padding:6px 8px; font:inherit; font-size:14px; text-align:right; font-variant-numeric: tabular-nums; }
   .field input[type=range] { grid-column: 1 / -1; width:100%; accent-color: var(--c); }
   .field input.changed { border-color:var(--warn); }
   .seq { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-  .seq span { font-size:12px; padding:4px 8px; border-radius:6px; background:#101218; border:1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .seq span { font-size:12px; padding:4px 8px; border-radius:6px; background:#ffffff; border:1px solid var(--line); font-variant-numeric: tabular-nums; }
   .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   button.main { background:var(--H); color:#fff; border:0; border-radius:8px; padding:10px 18px; font:inherit; font-weight:700; cursor:pointer; }
   button.main:disabled { opacity:.5; cursor:default; }
@@ -50,11 +50,17 @@
   #keyRow[hidden] { display:none; }
   .two { display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
   @media (max-width: 720px) { .two { grid-template-columns: 1fr; } }
-  #keyRow input { background:#101218; color:var(--text); border:1px solid var(--axis); border-radius:6px; padding:7px 9px; font:inherit; }
+  #keyRow input { background:#ffffff; color:var(--text); border:1px solid var(--axis); border-radius:6px; padding:7px 9px; font:inherit; }
   .toggle { display:flex; gap:8px; align-items:center; font-size:13px; margin-top:10px; }
   .note { color:var(--muted); font-size:12px; line-height:1.6; margin:0; }
   .carbox { display:flex; gap:14px; align-items:center; }
   .carbox svg { flex:none; }
+</style>
+<style>
+  body { background:#f2f4f6; }
+  section { border:0 !important; border-radius:20px !important; }
+  h1 { letter-spacing:-0.02em; }
+  button { font-family:inherit; border-radius:10px; }
 </style>
 </head>
 <body>
@@ -106,10 +112,10 @@
         <label class="toggle"><input type="checkbox" id="learnOn"> 학습 모드(L)에서 현실 학습 켜기 <span class="note">(끄면 시뮬레이션에서 배운 값 그대로 시험)</span></label>
         <div class="carbox" style="margin-top:14px">
           <svg width="86" height="80" viewBox="0 0 86 80" aria-label="차 크기 가로 15cm, 세로 20cm">
-            <rect x="6" y="10" width="42" height="56" rx="6" fill="none" stroke="#8a92a3" stroke-width="2"/>
-            <path d="M27 2 L21 10 H33 Z" fill="#8a92a3"/>
-            <text x="27" y="78" text-anchor="middle" font-size="11" fill="#8a92a3">15cm</text>
-            <text x="54" y="42" font-size="11" fill="#8a92a3">20cm</text>
+            <rect x="6" y="10" width="42" height="56" rx="6" fill="none" stroke="#8b95a1" stroke-width="2"/>
+            <path d="M27 2 L21 10 H33 Z" fill="#8b95a1"/>
+            <text x="27" y="78" text-anchor="middle" font-size="11" fill="#8b95a1">15cm</text>
+            <text x="54" y="42" font-size="11" fill="#8b95a1">20cm</text>
           </svg>
           <p class="note">차 크기 가로 15cm × 세로 20cm. 아래 거리 예상은 속도 <span id="spd">20</span>cm/s,
             90° 회전 <span id="t90">0.9</span>초 기준이에요 (TEST SPEED, TEST GYRO로 잰 값으로 바꾸면 더 정확).</p>

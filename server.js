@@ -99,8 +99,8 @@ let room = {
 };
 try { room = JSON.parse(fs.readFileSync(ROOM_FILE, 'utf8')); } catch (e) {}
 const r1 = v => Math.round(v * 10) / 10;   // 10cm 단위로 맞추기
-// 네모방에서 쓰는 스테이션 수 (S1 ~ S4). 폰 핫스팟에 붙는 기기가 최대 5개라 스테이션 4개 + 자동차 1개
-//  이 번호를 넘는 스테이션은 네모방 배치·위치 계산에서 빠짐. 위치가 없는 스테이션은 빈 자리에 고르게 놓음
+// 실험 공간에서 쓰는 스테이션 수 (S1 ~ S4). 폰 핫스팟에 붙는 기기가 최대 5개라 스테이션 4개 + 자동차 1개
+//  이 번호를 넘는 스테이션은 실험 공간 배치·위치 계산에서 빠짐. 위치가 없는 스테이션은 빈 자리에 고르게 놓음
 const ROOM_STATIONS = 4;
 const isRoomStation = id => isStationId(id) && +id.slice(8) <= ROOM_STATIONS;
 function fillRoomStations() {
@@ -172,7 +172,7 @@ app.post('/carlog', canWrite, (req, res) => {
   const line = req.body?.line;
   if (!line || String(line).length > 200) return res.sendStatus(400);
   const row = parseCarLine(line);
-  // 네모방에서 도착하면 경로 끝 = 차 위치 (다음 출발점). 실패하면 위치를 모르니 신호 추정으로
+  // 실험 공간에서 도착하면 경로 끝 = 차 위치 (다음 출발점). 실패하면 위치를 모르니 신호 추정으로
   const rp = car?.route?.roomPath;
   if (car?.mode === 'room' && rp?.length) {
     if (row.result === 'ARRIVED') { const [x, y] = rp[rp.length - 1]; carFixed = { x, y, src: 'arrive', at: Date.now() }; }
@@ -240,7 +240,7 @@ function peerLinks() {
     const rssi = median(v.s);
     if (rssi < PEER_MIN_RSSI) continue;
     const [a, b] = k.split('|');
-    if (!isRoomStation(a) || !isRoomStation(b)) continue;   // 네모방 스테이션(S1~S4)끼리만
+    if (!isRoomStation(a) || !isRoomStation(b)) continue;   // 실험 공간 스테이션(S1~S4)끼리만
     out.push({ a, b, rssi: Math.round(rssi), n: v.s.length, d: +rssiToDistPeer(rssi).toFixed(2) });
   }
   return out;
@@ -250,7 +250,7 @@ function peerSummary() {
   const links = peerLinks();
   return { links, tx: peerCfg.tx, n: peerCfg.n, auto: peerCfg.auto, ref: peerCfg.ref, last: lastLayout, lock: layoutLock };
 }
-// 배치 고정: 네모방에서 목적지(스테이션)를 정하면 도착할 때까지 자동 배치를 멈춤 → 목적지 위치가 바뀌지 않음
+// 배치 고정: 실험 공간에서 목적지(스테이션)를 정하면 도착할 때까지 자동 배치를 멈춤 → 목적지 위치가 바뀌지 않음
 //  풀리는 때: 차가 주행한 뒤 대기(IDLE)로 돌아옴(도착·멈춤) / 화면의 "고정 풀기" / 10분 지남
 let layoutLock = null;   // { sid, at, drove }
 const LOCK_MAX_MS = 10 * 60 * 1000;
@@ -333,7 +333,7 @@ function carNearest(rssi) {
   }
   return best;
 }
-// 차가 들은 신호(번호 → RSSI)로 네모방 안 차 위치 추정 (폰 위치 추정과 같은 방법)
+// 차가 들은 신호(번호 → RSSI)로 실험 공간 안 차 위치 추정 (폰 위치 추정과 같은 방법)
 let carRoomSmooth = null;
 // 차 위치를 사람이 지도에서 정하거나(manual), 지난 주행이 도착한 지점(arrive)을 쓰면 신호 추정보다 우선
 //  → 다음 주행은 이 위치에서 출발. 주행이 실패(LOST·STOPPED)하면 지우고 다시 신호로 추정
@@ -392,7 +392,7 @@ function carUpdate(b) {
           near: near ? near.sid : null, node: near ? map.stations[near.sid] : null,
           mode: b.mode || car?.mode || 'map', roomPos: carRoomPosOrFixed(b.rssi),
           avoid: b.avoid || car?.avoid || null, brainVer: Number.isInteger(b.brainVer) ? b.brainVer : (car?.brainVer ?? null) };
-  // 키패드로 네모방 목적지를 고르면 바로 배치 고정, 주행 뒤 대기로 돌아오면 풀림
+  // 키패드로 실험 공간 목적지를 고르면 바로 배치 고정, 주행 뒤 대기로 돌아오면 풀림
   if (car.mode === 'room' && /^STATION_\d\d$/.test(car.dest || '') && ['SELECT', 'FACING', 'ROUTING', 'DRIVING'].includes(car.state)) lockLayout(car.dest, '키패드');
   if (layoutLock) {
     if (car.state === 'DRIVING') layoutLock.drove = true;
@@ -472,7 +472,7 @@ app.post('/brain/config', canWrite, (req, res) => {
   res.json(brainStatus());
 });
 
-// 네모방 화면의 버튼 → 차에 보낼 명령을 맡아 두었다가, 차가 다음 위치 보고(/car) 때 받아 감
+// 실험 공간 화면의 버튼 → 차에 보낼 명령을 맡아 두었다가, 차가 다음 위치 보고(/car) 때 받아 감
 let carCmd = null;   // { go: "STATION_05", heading: "N" } | { stop: true }, at
 // 지도에서 A를 끌어 놓은 자리 = 차의 실제 위치 ({x, y}) / {auto: true} = 다시 신호로 추정
 app.post('/car/pos', canWrite, (req, res) => {
@@ -485,7 +485,7 @@ app.post('/car/pos', canWrite, (req, res) => {
     carFixed = { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, src: 'manual', at: Date.now() };
   }
   if (car) car.roomPos = carRoomPosOrFixed(car.rssi);
-  console.log(carFixed ? `[로봇·네모방] 차 위치 직접 지정: (${carFixed.x}, ${carFixed.y})m` : '[로봇·네모방] 차 위치: 다시 신호로 추정');
+  console.log(carFixed ? `[로봇·실험 공간] 차 위치 직접 지정: (${carFixed.x}, ${carFixed.y})m` : '[로봇·실험 공간] 차 위치: 다시 신호로 추정');
   broadcast();
   res.json({ ok: true, fixed: carFixed, car });
 });
@@ -495,11 +495,11 @@ app.post('/car/go', canWrite, (req, res) => {
   if (b.stop) { carCmd = { stop: true, at: Date.now() }; return res.json({ ok: true }); }
   const n = parseInt(String(b.to ?? '').replace(/\D/g, ''), 10);
   const sid = `STATION_${String(n).padStart(2, '0')}`;
-  if (!room.stations[sid]) return res.status(400).json({ error: `네모방에 ${sid}가 없어요` });
+  if (!room.stations[sid]) return res.status(400).json({ error: `실험 공간에 ${sid}가 없어요` });
   if (!['N', 'E', 'S', 'W'].includes(b.heading)) return res.status(400).json({ error: '방향은 N, E, S, W 중 하나' });
   carCmd = { go: sid, heading: b.heading, at: Date.now() };
   lockLayout(sid, '화면 버튼');
-  console.log(`[로봇·네모방] 화면에서 ${label(sid)}로 가라는 명령 (차 방향 ${b.heading})`);
+  console.log(`[로봇·실험 공간] 화면에서 ${label(sid)}로 가라는 명령 (차 방향 ${b.heading})`);
   res.json({ ok: true });
 });
 app.post('/car', canWrite, (req, res) => {
@@ -533,13 +533,13 @@ app.post('/car/route', canWrite, (req, res) => {
   res.json({ ok: true, from: car.node, near: near.sid, ...car.route });
 });
 
-// 네모방: 목적지 = 스테이션 (to: "5" | "S5" | "STATION_05"), 차 위치 = 차가 들은 스테이션 신호로 추정
+// 실험 공간: 목적지 = 스테이션 (to: "5" | "S5" | "STATION_05"), 차 위치 = 차가 들은 스테이션 신호로 추정
 function roomRoute(b, res) {
   carUpdate({ ...b, state: 'ROUTING', mode: 'room' });
   const n = parseInt(String(b.to || '').replace(/\D/g, ''), 10);
   const sid = `STATION_${String(n).padStart(2, '0')}`;
   const target = room.stations[sid];
-  if (!target) return res.status(400).json({ error: `네모방에 ${sid}가 없어요` });
+  if (!target) return res.status(400).json({ error: `실험 공간에 ${sid}가 없어요` });
   const from = car.roomPos;
   if (!from) return res.status(409).json({ error: '차가 들은 스테이션 신호가 없어요 (스테이션 전원 확인)' });
   lockLayout(sid, '경로 요청');
@@ -548,7 +548,7 @@ function roomRoute(b, res) {
   const warn = !from.src && from.n < 3 ? `스테이션 ${from.n}개만 들려서 차 위치가 부정확할 수 있어요` : null;
   car.route = { to: sid, route: r.route, steps: r.steps, meters: r.meters, roomPath: r.path, endHeading: r.endHeading };
   car.dest = sid;
-  console.log(`[로봇·네모방] (${from.x}, ${from.y})m${from.src ? (from.src === 'manual' ? ' (직접 지정)' : ' (지난 도착 지점)') : ''}, ${b.heading} 방향 → ${label(sid)}: ${r.route || '이미 도착'} (${r.meters}m)${warn ? ' ⚠ ' + warn : ''}`);
+  console.log(`[로봇·실험 공간] (${from.x}, ${from.y})m${from.src ? (from.src === 'manual' ? ' (직접 지정)' : ' (지난 도착 지점)') : ''}, ${b.heading} 방향 → ${label(sid)}: ${r.route || '이미 도착'} (${r.meters}m)${warn ? ' ⚠ ' + warn : ''}`);
   broadcast();
   res.json({ ok: true, from, near: label(sid), warn, ...car.route });
 }
@@ -634,5 +634,5 @@ udp.bind(() => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`서버 실행: http://localhost:${PORT}`);
   for (const a of lanAddrs()) console.log(`  폰/다른 기기에서: http://${a.address}:${PORT}`);
-  console.log(`층 지도 스테이션: ${Object.keys(map.stations).length}개, 층: ${map.floors.map(f => f.id + 'F').join(', ')} · 네모방은 S1~S${ROOM_STATIONS}만 사용`);
+  console.log(`층 지도 스테이션: ${Object.keys(map.stations).length}개, 층: ${map.floors.map(f => f.id + 'F').join(', ')} · 실험 공간은 S1~S${ROOM_STATIONS}만 사용`);
 });

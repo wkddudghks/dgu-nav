@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>커넥톰 판단 과정</title>
 <style>
-  :root { --bg:#15171d; --panel:#1f222b; --line:#2b2f3a; --axis:#4a5060; --text:#dde1ea; --muted:#8a92a3;
-          --nose:#3bc9db; --fire:#ffd43b; --pos:#ff8787; --neg:#74c0fc; --ok:#51cf66; --warn:#fcc419; --W:#f06595; --L:#e8590c; }
+  :root { --bg:#f2f4f6; --panel:#ffffff; --line:#e5e8eb; --axis:#b0b8c1; --text:#191f28; --muted:#8b95a1;
+          --nose:#1098ad; --fire:#f59f00; --pos:#ff8787; --neg:#74c0fc; --ok:#51cf66; --warn:#f59f00; --W:#f06595; --L:#e8590c; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   .wrap { max-width:1280px; margin:0 auto; padding:16px; display:grid; gap:14px; }
@@ -22,31 +22,31 @@
   button.main { background:var(--W); color:#fff; border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:700; cursor:pointer; }
   button.ghost { background:transparent; color:var(--text); border:1px solid var(--axis); border-radius:8px; padding:8px 12px; font:inherit; font-size:13.5px; cursor:pointer; }
   button:disabled { opacity:.45; cursor:default; }
-  .pill { padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:#171920; font-size:12.5px; white-space:nowrap; }
+  .pill { padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:#f9fafb; font-size:12.5px; white-space:nowrap; }
   .pill.ok { border-color:var(--ok); color:var(--ok); } .pill.warn { border-color:var(--warn); color:var(--warn); }
   .grid { display:grid; grid-template-columns: minmax(0, 1fr) 340px; gap:14px; }
   @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
-  #net { width:100%; height:auto; display:block; background:#12141a; border-radius:8px; touch-action:none; }
+  #net { width:100%; height:auto; display:block; background:#f9fafb; border-radius:8px; touch-action:none; }
   .legend { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:12px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
   .steps { display:grid; gap:8px; }
-  .step { border:1px solid var(--line); border-radius:9px; padding:10px 11px; background:#191b22; transition: border-color .25s, background .25s; }
-  .step.on { border-color:var(--W); background:color-mix(in srgb, var(--W) 10%, #191b22); }
-  .step.done { border-color:#3a3f4c; }
-  .step b.n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#2a2e3a; font-size:12px; margin-right:6px; }
+  .step { border:1px solid var(--line); border-radius:9px; padding:10px 11px; background:#f9fafb; transition: border-color .25s, background .25s; }
+  .step.on { border-color:var(--W); background:color-mix(in srgb, var(--W) 10%, #f9fafb); }
+  .step.done { border-color:#d1d6db; }
+  .step b.n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#f2f4f6; font-size:12px; margin-right:6px; }
   .step.on b.n { background:var(--W); color:#fff; }
   .step .t { font-size:13.5px; font-weight:700; }
   .step .d { font-size:12.5px; color:var(--muted); margin-top:4px; line-height:1.5; }
   .step .d b { color:var(--text); }
   .mbar { display:grid; grid-template-columns: 52px 1fr 48px; align-items:center; gap:6px; font-size:12.5px; margin-top:6px; }
-  .mbar .track { position:relative; height:12px; background:#12141a; border-radius:6px; overflow:hidden; }
+  .mbar .track { position:relative; height:12px; background:#f9fafb; border-radius:6px; overflow:hidden; }
   .mbar .track::after { content:''; position:absolute; left:50%; top:0; bottom:0; width:1px; background:var(--axis); }
   .mbar .fill { position:absolute; top:0; bottom:0; border-radius:6px; transition: all .5s; }
   .mbar .v { text-align:right; font-variant-numeric: tabular-nums; }
   .chips { display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; }
-  .chip { font-size:12.5px; padding:4px 8px; border-radius:6px; background:#2a2e3a; border:1px solid #3a3f4c; white-space:nowrap; }
+  .chip { font-size:12.5px; padding:4px 8px; border-radius:6px; background:#f2f4f6; border:1px solid #d1d6db; white-space:nowrap; }
   .chip.big { font-size:14px; padding:6px 10px; font-weight:700; }
-  .chip.H { color:#adb5bd; } .chip.F { color:#8ce99a; } .chip.B { color:#ffa8a8; } .chip.L, .chip.R { color:#ffd43b; }
+  .chip.H { color:#6b7684; } .chip.F { color:#2f9e44; } .chip.B { color:#e03131; } .chip.L, .chip.R { color:#f59f00; }
   .ctrl { display:grid; grid-template-columns: 1fr 1fr; gap:10px 14px; margin-top:10px; }
   @media (max-width: 560px) { .ctrl { grid-template-columns: 1fr; } }
   .ctrl label { font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; }
@@ -55,13 +55,19 @@
   th, td { padding:6px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
   th { color:var(--muted); font-weight:600; }
   td.num { font-variant-numeric: tabular-nums; text-align:right; }
-  tr.cur td { background:#262a35; }
+  tr.cur td { background:#f2f4f6; }
   .src { font-size:11px; padding:2px 6px; border-radius:5px; }
-  .src.sim { background:#2a2e3a; color:#c9cfdb; } .src.car { background:#e8590c; color:#fff; }
+  .src.sim { background:#f2f4f6; color:#4e5968; } .src.car { background:#e8590c; color:#fff; }
   .tablewrap { overflow-x:auto; }
-  #tip { position:fixed; pointer-events:none; background:#0b0c10ee; border:1px solid var(--axis); border-radius:6px; padding:6px 8px; font-size:12px; display:none; z-index:5; }
-  .note { background:#191b22; border:1px dashed var(--axis); border-radius:8px; padding:10px 12px; font-size:12.5px; color:var(--muted); line-height:1.6; }
+  #tip { position:fixed; pointer-events:none; background:#ffffffee; border:1px solid var(--axis); border-radius:6px; padding:6px 8px; font-size:12px; display:none; z-index:5; }
+  .note { background:#f9fafb; border:1px dashed var(--axis); border-radius:8px; padding:10px 12px; font-size:12.5px; color:var(--muted); line-height:1.6; }
   .note b { color:var(--text); }
+</style>
+<style>
+  body { background:#f2f4f6; }
+  section { border:0 !important; border-radius:20px !important; }
+  h1 { letter-spacing:-0.02em; }
+  button { font-family:inherit; border-radius:10px; }
 </style>
 </head>
 <body>
@@ -95,7 +101,7 @@
         <span><i style="background:var(--fire)"></i>발화한 뉴런</span>
         <span><i style="background:var(--pos)"></i>쌓인 값 +</span>
         <span><i style="background:var(--neg)"></i>쌓인 값 −</span>
-        <span><i style="background:#3a3f4c"></i>조용한 뉴런</span>
+        <span><i style="background:#d1d6db"></i>조용한 뉴런</span>
         <span>선 = 신호가 전달되는 연결 (빨강 흥분 · 파랑 억제)</span>
       </div>
       <div class="bar" style="margin-top:12px" id="simCtrl">
@@ -241,25 +247,25 @@ function layout() {
 }
 
 function color(n) {
-  if (vis.fired.has(n)) return '#ffd43b';
-  if (vis.stim.has(n)) return '#3bc9db';
+  if (vis.fired.has(n)) return '#f59f00';
+  if (vis.stim.has(n)) return '#1098ad';
   const src = NET.kind[n] && vis.musVals ? vis.musVals : vis.values;   // 근육은 더하기 직전 값
   const v = src ? src[n] : 0;
-  if (!v) return '#3a3f4c';
+  if (!v) return '#d1d6db';
   const a = Math.min(1, Math.abs(v) / Math.max(TH, 1));
   return v > 0 ? `rgba(255,135,135,${0.25 + 0.75 * a})` : `rgba(116,192,252,${0.25 + 0.75 * a})`;
 }
 function draw() {
   const W = C.width, H = C.height;
   ctx.clearRect(0, 0, W, H);
-  ctx.font = '600 13px system-ui'; ctx.fillStyle = '#8a92a3'; ctx.textAlign = 'center';
+  ctx.font = '600 13px system-ui'; ctx.fillStyle = '#8b95a1'; ctx.textAlign = 'center';
   const g = vis.groups;
   const cnt = { nose: g[0].length, 1: g[1].length, 2: g[2].length, 3: g[3].length, mus: g.ML.length + g.MR.length };
   COLS.forEach(c => { ctx.fillText(`${c.title}`, c.x, 26); ctx.font = '12px system-ui'; ctx.fillText(`${cnt[c.key]}개`, c.x, 44); ctx.font = '600 13px system-ui'; });
-  ctx.fillStyle = '#6c7385'; ctx.font = '12px system-ui';
+  ctx.fillStyle = '#8b95a1'; ctx.font = '12px system-ui';
   ctx.fillText('왼쪽 근육 (L)', 880, 70); ctx.fillText('오른쪽 근육 (R)', 880, 322);
   // 흐름 화살표
-  ctx.strokeStyle = '#2b2f3a'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#e5e8eb'; ctx.lineWidth = 2;
   [[110, 160], [300, 330], [590, 615], [745, 805]].forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(a, 36); ctx.lineTo(b, 36); ctx.lineTo(b - 6, 31); ctx.moveTo(b, 36); ctx.lineTo(b - 6, 41); ctx.stroke(); });
   // 연결선 (자극·발화한 뉴런에서 나가는 것만)
   ctx.lineWidth = 0.8;
@@ -280,15 +286,15 @@ function draw() {
   for (let n = 0; n < N; n++) {
     const p = pos[n]; if (!p) continue;
     const f = vis.fired.has(n) || vis.stim.has(n);
-    if (f) { ctx.fillStyle = vis.fired.has(n) ? 'rgba(255,212,59,.25)' : 'rgba(59,201,219,.25)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 6, 0, 7); ctx.fill(); }
+    if (f) { ctx.fillStyle = vis.fired.has(n) ? 'rgba(245,159,0,.2)' : 'rgba(16,152,173,.18)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 6, 0, 7); ctx.fill(); }
     ctx.fillStyle = color(n); ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
-    if (n === vis.hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3, 0, 7); ctx.stroke(); }
+    if (n === vis.hover) { ctx.strokeStyle = '#191f28'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3, 0, 7); ctx.stroke(); }
   }
   // 코 뉴런 이름
   ctx.font = '11.5px system-ui'; ctx.textAlign = 'right';
-  g[0].forEach(n => { ctx.fillStyle = vis.stim.has(n) ? '#3bc9db' : '#8a92a3'; ctx.fillText(NET.name[n], pos[n].x - 12, pos[n].y + 4); });
+  g[0].forEach(n => { ctx.fillStyle = vis.stim.has(n) ? '#1098ad' : '#8b95a1'; ctx.fillText(NET.name[n], pos[n].x - 12, pos[n].y + 4); });
   // 발화한 뉴런 이름 (몇 개만)
-  ctx.textAlign = 'left'; ctx.fillStyle = '#ffd43b';
+  ctx.textAlign = 'left'; ctx.fillStyle = '#f59f00';
   let k = 0;
   for (const n of vis.fired) { if (k++ >= 14) break; const p = pos[n]; if (p && NET.kind[n] === 0 && layer[n] !== 0) ctx.fillText(NET.name[n], p.x + 8, p.y - 6); }
 }
@@ -318,11 +324,11 @@ function sensors(f, l, r, trig = 30) {
   const one = (dx, dy, d, lab) => {
     const len = Math.min(d, MAX) * sc, x2 = cx + dx * (len + 12), y2 = cy - 12 + dy * (len + 12), hit = d < trig;
     const sx = cx + dx * 12, sy = cy - 12 + dy * 12;
-    const wall = d <= MAX ? (dx ? `<rect x="${x2 - 3}" y="${y2 - 18}" width="6" height="36" rx="2" fill="${hit ? '#ff8787' : '#6c7385'}"/>`
-                                : `<rect x="${x2 - 22}" y="${y2 - 3}" width="44" height="6" rx="2" fill="${hit ? '#ff8787' : '#6c7385'}"/>`) : '';
+    const wall = d <= MAX ? (dx ? `<rect x="${x2 - 3}" y="${y2 - 18}" width="6" height="36" rx="2" fill="${hit ? '#ff8787' : '#8b95a1'}"/>`
+                                : `<rect x="${x2 - 22}" y="${y2 - 3}" width="44" height="6" rx="2" fill="${hit ? '#ff8787' : '#8b95a1'}"/>`) : '';
     const tx = dx ? (sx + x2) / 2 : cx + 30, ty = dx ? sy + 20 : (sy + y2) / 2 + 4;
-    return `<line x1="${sx}" y1="${sy}" x2="${x2}" y2="${y2}" stroke="${hit ? '#ff8787' : '#4a5060'}" stroke-width="${hit ? 3 : 2}" ${hit ? '' : 'stroke-dasharray="4 3"'}/>${wall}
-      <text x="${tx}" y="${ty}" fill="${hit ? '#ffa8a8' : '#c9cfdb'}" font-size="12" font-weight="700" text-anchor="${dx ? 'middle' : 'start'}">${lab} ${d}cm</text>`;
+    return `<line x1="${sx}" y1="${sy}" x2="${x2}" y2="${y2}" stroke="${hit ? '#ff8787' : '#b0b8c1'}" stroke-width="${hit ? 3 : 2}" ${hit ? '' : 'stroke-dasharray="4 3"'}/>${wall}
+      <text x="${tx}" y="${ty}" fill="${hit ? '#e03131' : '#4e5968'}" font-size="12" font-weight="700" text-anchor="${dx ? 'middle' : 'start'}">${lab} ${d}cm</text>`;
   };
   s.innerHTML = `<circle cx="${cx}" cy="${cy - 12}" r="${trig * sc + 12}" fill="none" stroke="#f0659555" stroke-dasharray="3 4"/>
     <text x="${cx - (trig * sc + 12) * 0.72}" y="${cy - 12 - (trig * sc + 12) * 0.72 - 4}" fill="#f06595" font-size="10" text-anchor="end">30cm</text>

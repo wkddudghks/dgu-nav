@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>커넥톰 비교</title>
 <style>
-  :root { --bg:#15171d; --panel:#1f222b; --line:#2b2f3a; --grid:#2b2f3a; --axis:#4a5060; --text:#dde1ea; --muted:#8a92a3;
+  :root { --bg:#f2f4f6; --panel:#ffffff; --line:#e5e8eb; --grid:#e5e8eb; --axis:#b0b8c1; --text:#191f28; --muted:#8b95a1;
           --rule:#339af0; --worm:#f06595; --hybrid:#9775fa; --learn:#e8590c; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; padding:16px; }
@@ -26,11 +26,17 @@
   th, td { padding:7px 8px; border-bottom:1px solid var(--line); text-align:right; }
   th:first-child, td:first-child { text-align:left; }
   th { color:var(--muted); font-weight:600; }
-  .tip { position:fixed; pointer-events:none; background:#0d0f14; border:1px solid var(--axis); color:var(--text); font-size:12.5px;
+  .tip { position:fixed; pointer-events:none; background:#ffffff; border:1px solid var(--axis); color:var(--text); font-size:12.5px;
          padding:6px 9px; border-radius:6px; white-space:nowrap; display:none; z-index:10; }
   .note { color:var(--muted); font-size:12px; line-height:1.6; margin:10px 0 0; }
   .mark { cursor:default; }
   .mark:hover { opacity:.85; }
+</style>
+<style>
+  body { background:#f2f4f6; }
+  section { border:0 !important; border-radius:20px !important; }
+  h1 { letter-spacing:-0.02em; }
+  button { font-family:inherit; border-radius:10px; }
 </style>
 </head>
 <body>
@@ -45,18 +51,18 @@
     <h2>커넥톰이 차를 움직이는 방법</h2>
     <p class="sub">길찾기와 주행은 그대로 두고, 앞이 막혔을 때 피할 방향만 선충 신경망이 정해요.</p>
     <svg viewBox="0 0 1040 170" role="img" aria-label="초음파에서 바퀴까지 커넥톰 흐름">
-      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a92a3"/></marker></defs>
-      <g font-size="14" fill="#dde1ea" text-anchor="middle">
-        <g><rect x="10" y="40" width="170" height="90" rx="10" fill="none" stroke="#4a5060"/><text x="95" y="76" font-weight="600">초음파 센서</text><text x="95" y="100" font-size="12.5" fill="#8a92a3">앞 30cm 안에 장애물</text></g>
-        <g><rect x="220" y="40" width="190" height="90" rx="10" fill="none" stroke="#4a5060"/><text x="315" y="76" font-weight="600">코 감각뉴런 10개</text><text x="315" y="100" font-size="12.5" fill="#8a92a3">ASH · FLP · OLQ · IL1</text></g>
-        <g><rect x="450" y="30" width="200" height="110" rx="10" fill="rgba(240,101,149,.12)" stroke="#f06595" stroke-width="2"/><text x="550" y="70" font-weight="600">선충 커넥톰</text><text x="550" y="94" font-size="12.5" fill="#8a92a3">뉴런 302개 실제 연결</text><text x="550" y="114" font-size="12.5" fill="#8a92a3">누적 30 넘으면 발화</text></g>
-        <g><rect x="690" y="40" width="160" height="90" rx="10" fill="none" stroke="#4a5060"/><text x="770" y="76" font-weight="600">몸 근육 합</text><text x="770" y="100" font-size="12.5" fill="#8a92a3">왼쪽 L · 오른쪽 R</text></g>
-        <g><rect x="890" y="40" width="140" height="90" rx="10" fill="none" stroke="#4a5060"/><text x="960" y="76" font-weight="600">바퀴 동작</text><text x="960" y="100" font-size="12.5" fill="#8a92a3">뒤로 · 회전 · 앞으로</text></g>
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b95a1"/></marker></defs>
+      <g font-size="14" fill="#191f28" text-anchor="middle">
+        <g><rect x="10" y="40" width="170" height="90" rx="10" fill="none" stroke="#b0b8c1"/><text x="95" y="76" font-weight="600">초음파 센서</text><text x="95" y="100" font-size="12.5" fill="#8b95a1">앞 30cm 안에 장애물</text></g>
+        <g><rect x="220" y="40" width="190" height="90" rx="10" fill="none" stroke="#b0b8c1"/><text x="315" y="76" font-weight="600">코 감각뉴런 10개</text><text x="315" y="100" font-size="12.5" fill="#8b95a1">ASH · FLP · OLQ · IL1</text></g>
+        <g><rect x="450" y="30" width="200" height="110" rx="10" fill="rgba(240,101,149,.12)" stroke="#f06595" stroke-width="2"/><text x="550" y="70" font-weight="600">선충 커넥톰</text><text x="550" y="94" font-size="12.5" fill="#8b95a1">뉴런 302개 실제 연결</text><text x="550" y="114" font-size="12.5" fill="#8b95a1">누적 30 넘으면 발화</text></g>
+        <g><rect x="690" y="40" width="160" height="90" rx="10" fill="none" stroke="#b0b8c1"/><text x="770" y="76" font-weight="600">몸 근육 합</text><text x="770" y="100" font-size="12.5" fill="#8b95a1">왼쪽 L · 오른쪽 R</text></g>
+        <g><rect x="890" y="40" width="140" height="90" rx="10" fill="none" stroke="#b0b8c1"/><text x="960" y="76" font-weight="600">바퀴 동작</text><text x="960" y="100" font-size="12.5" fill="#8b95a1">뒤로 · 회전 · 앞으로</text></g>
       </g>
-      <g stroke="#8a92a3" stroke-width="1.5" fill="none">
+      <g stroke="#8b95a1" stroke-width="1.5" fill="none">
         <path d="M180 85H216" marker-end="url(#ar)"/><path d="M410 85H446" marker-end="url(#ar)"/><path d="M650 85H686" marker-end="url(#ar)"/><path d="M850 85H886" marker-end="url(#ar)"/>
       </g>
-      <text x="550" y="162" font-size="12" fill="#8a92a3" text-anchor="middle">학습 모드: 켜진 뉴런 패턴 → 출력 연결 → 4가지 동작 중 선택, 결과(닿음 −1 / 트임 +1)로 출력 연결만 수정</text>
+      <text x="550" y="162" font-size="12" fill="#8b95a1" text-anchor="middle">학습 모드: 켜진 뉴런 패턴 → 출력 연결 → 4가지 동작 중 선택, 결과(닿음 −1 / 트임 +1)로 출력 연결만 수정</text>
     </svg>
   </section>
 

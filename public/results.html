@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>로봇 실험 결과</title>
+<title>주행 기록</title>
 <style>
-  :root { --bg:#15171d; --panel:#1f222b; --line:#2b2f3a; --text:#dde1ea; --muted:#8a92a3;
-          --rule:#4dabf7; --worm:#f06595; --hybrid:#9775fa; --ok:#69db7c; --bad:#ff6b6b; }
+  :root { --bg:#f2f4f6; --panel:#ffffff; --line:#e5e8eb; --text:#191f28; --muted:#8b95a1;
+          --rule:#4dabf7; --worm:#f06595; --hybrid:#9775fa; --ok:#37b24d; --bad:#ff6b6b; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; padding:16px; }
   .wrap { max-width: 1100px; margin: 0 auto; display:grid; gap:14px; }
@@ -15,7 +15,7 @@
   section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; overflow-x:auto; }
   h2 { font-size:13px; color:var(--muted); margin:0 0 10px; font-weight:600; }
   .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; }
-  .card { border-radius:10px; padding:12px; background:#262a35; border-top:4px solid var(--c); }
+  .card { border-radius:10px; padding:12px; background:#f2f4f6; border-top:4px solid var(--c); }
   .card b { font-size:15px; }
   .kv { display:grid; grid-template-columns: 1fr auto; gap:4px 10px; margin-top:8px; font-size:13px; font-variant-numeric: tabular-nums; }
   .kv span:nth-child(odd) { color:var(--muted); }
@@ -25,16 +25,22 @@
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   a, button { font-size:13px; }
   a { color:#74c0fc; }
-  button { background:#2a2e3a; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer; }
+  button { background:#f2f4f6; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer; }
   .muted { color:var(--muted); font-size:12px; }
+</style>
+<style>
+  body { background:#f2f4f6; }
+  section { border:0 !important; border-radius:20px !important; }
+  h1 { letter-spacing:-0.02em; }
+  button { font-family:inherit; border-radius:10px; }
 </style>
 </head>
 <body>
 <script src="/nav.js"></script>
 <div class="wrap">
   <div>
-    <h1>로봇 실험 결과 — 장애물 대응 방식 비교</h1>
-    <p class="lead">로봇카가 주행을 마칠 때마다 자동으로 기록돼요. 같은 목적지·같은 장애물 배치로 모드마다 5~10회씩 주행하세요.
+    <h1>주행 기록</h1>
+    <p class="lead">로봇카가 주행을 마칠 때마다 자동으로 기록돼요. 같은 목적지와 장애물 배치로 방식마다 5~10번씩 달려 보세요.
       (키패드 대기 화면에서 <b>*</b>를 누르면 모드가 바뀌어요)</p>
   </div>
   <section>
