@@ -1,0 +1,79 @@
+{
+ "n_test": 100,
+ "n_train": 60,
+ "trap_success": "ㄷ자 입구 밖으로 나오면 성공",
+ "stages": {
+  "rule": {
+   "course": {
+    "success": 86.0,
+    "collisions": 0.07,
+    "time": 70.1
+   },
+   "trap": {
+    "success": 3.0,
+    "collisions": 0.0,
+    "time": 59.2
+   }
+  },
+  "v0": {
+   "course": {
+    "success": 81.0,
+    "collisions": 0.09,
+    "time": 80.8,
+    "events": 2423,
+    "mismatch_%": 17.5,
+    "collision_%": 0.0,
+    "stuck_%": 33.3
+   },
+   "trap": {
+    "success": 5.0,
+    "collisions": 0.24,
+    "time": 54.0,
+    "events": 4557,
+    "mismatch_%": 1.6,
+    "collision_%": 0.5,
+    "stuck_%": 92.5
+   }
+  },
+  "v1": {
+   "course": {
+    "success": 86.0,
+    "collisions": 0.07,
+    "time": 70.1,
+    "events": 1649,
+    "mismatch_%": 0.0,
+    "collision_%": 0.0,
+    "stuck_%": 26.9
+   },
+   "trap": {
+    "success": 3.0,
+    "collisions": 0.0,
+    "time": 59.2,
+    "events": 4559,
+    "mismatch_%": 0.0,
+    "collision_%": 0.0,
+    "stuck_%": 93.6
+   }
+  },
+  "v2": {
+   "course": {
+    "success": 88.0,
+    "collisions": 0.09,
+    "time": 70.5,
+    "events": 1449,
+    "mismatch_%": 8.5,
+    "collision_%": 0.0,
+    "stuck_%": 19.7
+   },
+   "trap": {
+    "success": 63.0,
+    "collisions": 0.25,
+    "time": 39.6,
+    "events": 3636,
+    "mismatch_%": 3.0,
+    "collision_%": 0.7,
+    "stuck_%": 81.3
+   }
+  }
+ }
+}

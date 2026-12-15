@@ -1,5 +1,5 @@
 // 화면 선택 막대: 모든 페이지 맨 위에 붙음 (<script src="/nav.js"></script>)
-//  실험 공간(핸드폰, 자동차) · 신공학관 길찾기 · 장애물 대응 | 개선 방안(커넥톰이란?, 커넥톰 비교, 커넥톰 판단, 주행 기록)
+//  실험 공간(핸드폰, 자동차) · 신공학관 길찾기 · 장애물 대응 | 개선 방안(커넥톰이란?, 커넥톰 비교, 커넥톰 판단, 시뮬레이션, 주행 기록)
 //  밝은 화면(토스 스타일)과 Pretendard 글꼴도 여기서 모든 페이지에 적용
 (function () {
   // 메뉴: 실험 공간(핸드폰·자동차) · 신공학관 길찾기 · 장애물 대응 | 개선 방안(커넥톰 비교·커넥톰 판단·주행 기록)
@@ -15,6 +15,7 @@
       { href: '/connectome.html', match: ['/connectome.html'], label: '커넥톰이란?' },
       { href: '/brain.html',   match: ['/brain.html'],   label: '커넥톰 비교' },
       { href: '/worm.html',    match: ['/worm.html'],    label: '커넥톰 판단' },
+      { href: '/sim.html',     match: ['/sim.html'],     label: '시뮬레이션' },
       { href: '/results.html', match: ['/results.html'], label: '주행 기록' } ] },
   ];
   const here = location.pathname;
