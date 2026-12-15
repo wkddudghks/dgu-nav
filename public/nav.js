@@ -1,19 +1,18 @@
 // 화면 선택 막대: 모든 페이지 맨 위에 붙음 (<script src="/nav.js"></script>)
-//  실험 공간 · 내 폰 위치 · 자동차 부르기 · 신공학관 길찾기 · 주행 기록 · 커넥톰 비교 · 커넥톰 판단 · 장애물 대응
+//  내 폰 위치 · 자동차 부르기 · 신공학관 길찾기 | 개선 방안(커넥톰 비교 · 커넥톰 판단)
 //  밝은 화면(토스 스타일)과 Pretendard 글꼴도 여기서 모든 페이지에 적용
 (function () {
+  // 전시(시연 순서: 스테이션 배치 -> 폰 위치 -> 자동차 호출 -> 커넥톰)에 필요한 화면만 메뉴에 둠
+  //  실험 공간(전체)·장애물 대응·주행 기록·간격 보정 화면은 주소로만 들어갈 수 있음
   const PAGES = [
-    { href: '/room.html',    match: ['/', '/room.html'], label: '실험 공간' },
-    { href: '/phone.html',   match: ['/phone.html'],     label: '내 폰 위치' },
-    { href: '/car.html',     match: ['/car.html'],       label: '자동차 부르기' },
-    { href: '/index.html',   match: ['/index.html'],     label: '신공학관 길찾기' },
-    { href: '/avoid.html',   match: ['/avoid.html'],     label: '장애물 대응' },
+    { href: '/phone.html',   match: ['/', '/phone.html'], label: '내 폰 위치' },
+    { href: '/car.html',     match: ['/car.html'],        label: '자동차 부르기' },
+    { href: '/index.html',   match: ['/index.html'],      label: '신공학관 길찾기' },
   ];
   // 개선 방안: 따로 묶어서 하나의 메뉴로 보여 주고, 들어가면 아래에 하위 탭이 나옴
   const IMPROVE = [
     { href: '/brain.html',   match: ['/brain.html'],     label: '커넥톰 비교' },
     { href: '/worm.html',    match: ['/worm.html'],      label: '커넥톰 판단' },
-    { href: '/results.html', match: ['/results.html'],   label: '주행 기록' },
   ];
   const here = location.pathname;
   const css = `
@@ -60,7 +59,7 @@
   const inImprove = IMPROVE.some(p => p.match.includes(here));
   nav.innerHTML = '<span class="brand"><i>DGU</i> 길안내</span>' + PAGES.map(link).join('')
     + '<span class="sep"></span>'
-    + `<a href="${IMPROVE[0].href}" class="imp ${inImprove ? 'on' : ''}">개선 방안 <small>커넥톰, 주행 기록</small></a>`;
+    + `<a href="${IMPROVE[0].href}" class="imp ${inImprove ? 'on' : ''}">개선 방안 <small>커넥톰</small></a>`;
   document.body.prepend(nav);
   if (inImprove) {   // 개선 방안 페이지: 하위 탭
     const sub = document.createElement('div');

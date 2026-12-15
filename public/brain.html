@@ -43,7 +43,7 @@
 <script src="/nav.js"></script>
 <div class="wrap">
   <div>
-    <h1>선충 커넥톰 장애물 회피 — 시뮬레이션 결과</h1>
+    <h1>커넥톰 비교 <span style="font-size:15px;font-weight:500;color:#8b95a1;margin-left:6px">시뮬레이션 100회 결과</span></h1>
     <p class="lead" id="lead" hidden></p>
   </div>
 
@@ -166,7 +166,7 @@ function render(d) {
   document.getElementById('tbl').innerHTML = `<tr><th>모드</th><th>복도 성공</th><th>복도 충돌</th><th>ㄷ자 탈출</th><th>ㄷ자 충돌</th><th>판단 1번 연산</th></tr>` +
     MODES.map(([m, ko], i) => `<tr><td>${ko}</td><td>${M[m].course.success}%</td><td>${M[m].course.collisions}</td><td>${M[m].trap.success}%</td><td>${M[m].trap.collisions}</td><td>${ops[i].v.toLocaleString()}</td></tr>`).join('');
 
-  if (d.s2r) renderS2R(d.s2r);
+  // 실차 적용 준비(s2r) 섹션은 전시에서 숨김: 보고서에 없는 추정값이라 혼동될 수 있음
 }
 
 function renderS2R(r) {
