@@ -91,6 +91,11 @@
         <h2>내 위치</h2>
         <div class="big" id="est">찾는 중</div>
         <div class="muted" id="estSub"></div>
+        <div class="row" style="margin-top:14px">
+          <button type="button" id="dirOn">방향 표시 켜기</button>
+          <button type="button" id="dirCal" class="ghost" hidden>지도 위쪽 맞추기</button>
+        </div>
+        <div class="muted" id="dirMsg" style="margin-top:8px">비콘으로 쓰는 핸드폰에서 켜면 바라보는 방향을 화살표로 표시</div>
       </section>
 
       <section>
@@ -225,6 +230,16 @@ function draw() {
   // 폰 추정
   if (live.estimate) {
     const [a, b] = px(live.estimate.x, live.estimate.y);
+    const hd = phoneHeading();
+    if (hd != null) {                            // 바라보는 방향: 부채꼴 + 화살표 (지도 위쪽 = 0°, 시계 방향)
+      ctx.save(); ctx.translate(a, b); ctx.rotate(hd * Math.PI / 180);
+      const g = ctx.createRadialGradient(0, 0, 6, 0, 0, 56);
+      g.addColorStop(0, 'rgba(49,130,246,.35)'); g.addColorStop(1, 'rgba(49,130,246,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 56, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#3182f6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(-8, -14); ctx.lineTo(8, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = 'rgba(49,130,246,.18)'; ctx.beginPath(); ctx.arc(a, b, 18, 0, 7); ctx.fill();
     ctx.fillStyle = '#3182f6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(a, b, 8, 0, 7); ctx.fill(); ctx.stroke();
@@ -506,6 +521,49 @@ $('rec').onclick = () => {
 };
 $('clear').onclick = () => { log.length = 0; renderLog(); };
 
+// ---- 핸드폰 방향 ----
+//  이 핸드폰의 나침반 값을 서버로 보내고(0.2초마다), 서버가 모든 화면에 나눠 줌
+let dirRemote = { deg: null, offset: 0 };   // 서버가 알려 준 값
+let dirLocal = null;                        // 이 기기에서 직접 읽은 나침반 값
+let dirSentAt = 0, dirSentDeg = null;
+function phoneHeading() {
+  const deg = dirLocal != null ? dirLocal : dirRemote.deg;
+  return deg == null ? null : ((deg - dirRemote.offset) % 360 + 360) % 360;
+}
+function sendDir(deg, calibrate) {
+  return fetch('/phone/heading', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deg, calibrate: !!calibrate }) })
+    .then(r => r.json()).then(s => { dirRemote = s; render(); }).catch(() => {});
+}
+function onOrient(e) {
+  let deg = null;
+  if (typeof e.webkitCompassHeading === 'number') deg = e.webkitCompassHeading;          // 아이폰
+  else if (e.absolute && typeof e.alpha === 'number') deg = 360 - e.alpha;                // 안드로이드
+  if (deg == null) return;
+  deg = (deg + (screen.orientation?.angle || 0)) % 360;
+  dirLocal = deg; render();
+  const now = Date.now();
+  if (now - dirSentAt > 200 && (dirSentDeg == null || Math.abs(((deg - dirSentDeg + 540) % 360) - 180) >= 2)) {
+    dirSentAt = now; dirSentDeg = deg; sendDir(deg);
+  }
+}
+$('dirOn').onclick = async () => {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (await DeviceOrientationEvent.requestPermission() !== 'granted') { $('dirMsg').textContent = '방향 센서 권한 거부됨. 설정에서 허용 필요'; return; }
+    }
+  } catch (e) { $('dirMsg').textContent = '방향 센서 권한 요청 실패'; return; }
+  if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', onOrient);
+  else window.addEventListener('deviceorientation', onOrient);
+  $('dirOn').hidden = true; $('dirCal').hidden = false;
+  $('dirMsg').textContent = '핸드폰 윗부분을 지도 위쪽 방향으로 향한 뒤 "지도 위쪽 맞추기" 누르기';
+  setTimeout(() => { if (dirLocal == null) $('dirMsg').textContent = '방향 센서 값 없음 (나침반이 있는 핸드폰에서 사용)'; }, 3000);
+};
+$('dirCal').onclick = () => {
+  if (dirLocal == null) { $('dirMsg').textContent = '방향 센서 값 없음'; return; }
+  sendDir(dirLocal, true).then(() => { $('dirMsg').textContent = '방향 맞추기 완료'; });
+};
+fetch('/phone/heading').then(r => r.json()).then(s => { dirRemote = s; render(); }).catch(() => {});
+
 // ---- 서버 연결 ----
 fetch('/health').then(r => r.json()).then(h => {
   let k = ''; try { k = localStorage.getItem('dgu-key') || ''; } catch (e) {}
@@ -517,7 +575,9 @@ fetch('/room').then(r => r.json()).then(d => {
   render();
   
 }).catch(() => { $('msg').textContent = '서버 연결 실패. 잠시 후 다시 시도'; render(); });
-if (typeof io !== 'undefined') io().on('update', d => {
+const sock = typeof io !== 'undefined' ? io() : null;
+if (sock) sock.on('phoneDir', s => { dirRemote = s; render(); });
+if (sock) sock.on('update', d => {
   if (!d.room) return;
   live = { estimate: d.room.estimate, parts: d.room.parts || [] };
   car = null;                                   // 폰 비콘 화면: 자동차는 표시하지 않음

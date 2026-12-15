@@ -196,6 +196,28 @@ app.post('/carlog/clear', canWrite, (req, res) => {
   io.emit('carlog', null); res.json({ ok: true });
 });
 
+// ---- 핸드폰이 바라보는 방향 ----
+// 핸드폰 화면(phone.html)이 나침반 값(북쪽 기준 시계 방향 각도)을 보내면, 모든 화면에 화살표로 그려 줌
+//  offset = "지도 위쪽"을 향했을 때의 나침반 값 (방향 맞추기 버튼으로 정함)
+const PHONE_DIR_STALE_MS = 3000;
+let phoneDir = null;            // { deg, at }
+let phoneDirOffset = 0;
+const phoneDirState = () => ({
+  deg: phoneDir && Date.now() - phoneDir.at < PHONE_DIR_STALE_MS ? phoneDir.deg : null,
+  offset: phoneDirOffset,
+});
+app.get('/phone/heading', (req, res) => res.json(phoneDirState()));
+// 위치를 바꾸는 값이 아니라서 관리 키 없이 받음 (각도 값만 확인)
+app.post('/phone/heading', (req, res) => {
+  const deg = Number(req.body?.deg);
+  if (!Number.isFinite(deg)) return res.sendStatus(400);
+  const d = ((deg % 360) + 360) % 360;
+  phoneDir = { deg: Math.round(d), at: Date.now() };
+  if (req.body?.calibrate) phoneDirOffset = Math.round(d);
+  io.emit('phoneDir', phoneDirState());
+  res.json(phoneDirState());
+});
+
 app.get('/health', (req, res) => res.json({ ok: true, keyRequired: !!DEVICE_KEY, stations: Object.fromEntries(Object.keys(lastSeen).map(id => [id, Math.round((Date.now() - lastSeen[id]) / 1000) + 's 전'])) }));
 app.get('/room', (req, res) => res.json({ ...room, ...lastRoom }));
 app.post('/room', canWrite, (req, res) => {
