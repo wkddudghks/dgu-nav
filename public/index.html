@@ -50,10 +50,10 @@
   <div id="wrap"><canvas id="map" width="1620" height="700"></canvas></div>
   <aside>
     <h2>지금 있는 곳</h2>
-    <div id="where">위치를 찾고 있어요</div>
-    <div id="demoHint">지도에서 복도를 누르면 그 자리에 있는 것처럼 보여 줘요.</div>
+    <div id="where">위치 찾는 중</div>
+    <div id="demoHint">지도에서 복도를 누르면 그 위치 기준으로 안내</div>
     <h2>가는 길</h2>
-    <ol id="steps"><li>어디로 갈지 골라 주세요</li></ol>
+    <ol id="steps"><li>목적지 선택</li></ol>
     <h2 hidden>스테이션 신호</h2>
     <div hidden id="rssi"></div>
   </aside>
@@ -91,7 +91,7 @@ function init(map) {
     tabs.appendChild(b);
   }
   const sel = document.getElementById('dest');
-  sel.add(new Option('어디로 갈까요?', ''));
+  sel.add(new Option('목적지 선택', ''));
   const groups = {};
   for (const d of M.destinations) {
     const f = d.floor ?? nodeById[d.node].floor;
@@ -132,14 +132,14 @@ function instructions(r, destName) {
   for (let i = 1; i < r.path.length; i++) {
     const a = nodeById[r.path[i - 1]], b = nodeById[r.path[i]];
     if (a.floor !== b.floor) {
-      if (seg > 0.5) out.push({ t: `${a.label ?? '복도'} 쪽으로 ${Math.round(seg)}m 가세요` });
+      if (seg > 0.5) out.push({ t: `${a.label ?? '복도'} 쪽으로 ${Math.round(seg)}m 이동` });
       const how = /엘리베이터/.test(a.label ?? '') ? '엘리베이터' : (a.label ?? '계단');
-      out.push({ t: `${how}로 ${b.floor}층까지 ${b.floor > a.floor ? '올라가세요' : '내려가세요'}`, floor: true });
+      out.push({ t: `${how}로 ${b.floor}층까지 ${b.floor > a.floor ? '올라가기' : '내려가기'}`, floor: true });
       seg = 0;
     } else seg += Math.hypot(a.x - b.x, a.y - b.y) / M.pxPerM;
   }
-  if (seg > 0.5) out.push({ t: `${Math.round(seg)}m 직진하세요` });
-  out.push({ t: `${destName}에 도착해요` });
+  if (seg > 0.5) out.push({ t: `${Math.round(seg)}m 직진` });
+  out.push({ t: `${destName} 도착` });
   return out;
 }
 
@@ -232,13 +232,13 @@ function render() {
   // 사이드 패널
   document.getElementById('where').textContent = here
     ? `${nodeById[here].floor}층 · ${nodeById[here].label ?? nearestRoom(here)} 근처`
-    : '위치를 찾고 있어요';
+    : '위치 찾는 중';
   const steps = document.getElementById('steps');
-  if (!dest) steps.innerHTML = '<li>어디로 갈지 골라 주세요</li>';
-  else if (!here) steps.innerHTML = '<li>현재 위치를 찾는 중이에요</li>';
-  else if (!r) steps.innerHTML = '<li>가는 길을 찾지 못했어요</li>';
+  if (!dest) steps.innerHTML = '<li>목적지 선택</li>';
+  else if (!here) steps.innerHTML = '<li>현재 위치 찾는 중</li>';
+  else if (!r) steps.innerHTML = '<li>경로 없음</li>';
   else steps.innerHTML = instructions(r, destName).map(s => `<li class="${s.floor ? 'floorchange' : ''}">${s.t}</li>`).join('')
-       + `<li style="list-style:none;color:var(--muted);margin-left:-18px">모두 ${Math.round(r.meters)}m예요</li>`;
+       + `<li style="list-style:none;color:var(--muted);margin-left:-18px">총 ${Math.round(r.meters)}m</li>`;
   document.getElementById('rssi').innerHTML = Object.keys(M.stations).map(id =>
     `<span title="${M.stationNotes?.[id] ?? ''}">${id === liveStation ? '<b>' : ''}${id} (${nodeById[M.stations[id]].floor}F): ${lastStatus[id] ?? '--'} dBm${lastDist[id] != null ? ` (약 ${lastDist[id]}m)` : ''}${id === liveStation ? ' ◀</b>' : ''}</span>`
   ).join('<br>');

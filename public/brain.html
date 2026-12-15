@@ -201,7 +201,7 @@ function renderS2R(r) {
   document.getElementById('s2rNote').textContent = (un.length ? `아직 실제로 재지 않은 값(추정): ${un.length}개. 재서 넣고 다시 학습하면 결과가 바뀔 수 있어요. ` : '') +
     `"현실 조건 시험"은 속도·회전·센서 오차를 섞은 시뮬레이션이에요. 실제 차 결과는 실험 결과 화면에 모드별로 쌓여요.`;
 }
-fetch('/brain_data.json').then(r => r.json()).then(render).catch(() => { document.getElementById('lead').textContent = '결과 데이터를 불러오지 못했어요.'; });
+fetch('/brain_data.json').then(r => r.json()).then(render).catch(() => { document.getElementById('lead').textContent = '결과 데이터 불러오기 실패'; });
 </script>
 </body>
 </html>

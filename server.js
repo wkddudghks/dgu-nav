@@ -282,10 +282,10 @@ app.get('/peers', (req, res) => res.json(peerSummary()));
 
 // 자동 배치 계산 → 방 화면 스테이션 위치로 적용
 function autoLayout() {
-  if (layoutLock) return { error: `${label(layoutLock.sid)}(으)로 가는 중이라 배치를 고정했어요. 도착하면 다시 자동 배치해요.`, locked: true };
+  if (layoutLock) return { error: `${label(layoutLock.sid)}(으)로 이동 중이라 배치 고정. 도착 후 자동 배치 재개`, locked: true };
   const links = peerLinks();
   const ids = [...new Set(links.flatMap(l => [l.a, l.b]))].sort();
-  if (ids.length < 3) return { error: `스테이션끼리 잰 신호가 부족해요 (연결된 스테이션 ${ids.length}개, 3개 이상 필요)` };
+  if (ids.length < 3) return { error: `스테이션끼리 잰 신호 부족 (연결된 스테이션 ${ids.length}개, 3개 이상 필요)` };
   const r = solveLayout(ids, links, { tx: peerCfg.tx, n: peerCfg.n, prev: room.stations, ref: peerCfg.ref });
   room = { width: r.width, height: r.height, stations: r.positions };
   fillRoomStations();   // 신호가 안 잡힌 스테이션은 빈 자리에
@@ -303,7 +303,7 @@ app.post('/room/auto', canWrite, (req, res) => {
   if (b.ref === 'clear') { peerCfg.ref = null; savePeerCfg(); }
   else if (b.ref) {
     const { a, b: bb, d } = b.ref;
-    if (!isStationId(a) || !isStationId(bb) || a === bb || !(+d > 0.2 && +d < 50)) return res.status(400).json({ error: '기준 거리 값이 잘못됐어요' });
+    if (!isStationId(a) || !isStationId(bb) || a === bb || !(+d > 0.2 && +d < 50)) return res.status(400).json({ error: '기준 거리 값 오류' });
     peerCfg.ref = { a, b: bb, d: +d };
     savePeerCfg();
     console.log(`[자동 배치] 기준 거리 ${label(a)}–${label(bb)} = ${d}m`);
@@ -463,7 +463,7 @@ app.post('/brain/config', canWrite, (req, res) => {
     if (!Number.isFinite(v) || v < lo || v > hi) return res.status(400).json({ error: `${k} 값은 ${lo}~${hi}` });
     next[k] = v;
   }
-  if (next.safeCm > next.trigCm) return res.status(400).json({ error: '병합 안전 거리는 시작 거리보다 작아야 해요' });
+  if (next.safeCm > next.trigCm) return res.status(400).json({ error: '병합 안전 거리는 시작 거리보다 작아야 함' });
   next.ver = brainCfg.ver + 1; next.at = Date.now();
   brainCfg = next;
   try { fs.writeFileSync(BRAIN_FILE, JSON.stringify(brainCfg, null, 1)); } catch (e) {}
@@ -481,7 +481,7 @@ app.post('/car/pos', canWrite, (req, res) => {
   else {
     const x = +b.x, y = +b.y;
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > room.width || y > room.height)
-      return res.status(400).json({ error: `위치는 방 안(0~${room.width}, 0~${room.height}m)이어야 해요` });
+      return res.status(400).json({ error: `위치는 방 안(0~${room.width}, 0~${room.height}m)이어야 함` });
     carFixed = { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, src: 'manual', at: Date.now() };
   }
   if (car) car.roomPos = carRoomPosOrFixed(car.rssi);
@@ -491,11 +491,11 @@ app.post('/car/pos', canWrite, (req, res) => {
 });
 app.post('/car/go', canWrite, (req, res) => {
   const b = req.body || {};
-  if (!car || Date.now() - car.at > CAR_STALE_MS) return res.status(409).json({ error: '차가 연결돼 있지 않아요 (차 ESP32 전원·와이파이 확인)' });
+  if (!car || Date.now() - car.at > CAR_STALE_MS) return res.status(409).json({ error: '자동차 연결 안 됨 (전원과 와이파이 확인 필요)' });
   if (b.stop) { carCmd = { stop: true, at: Date.now() }; return res.json({ ok: true }); }
   const n = parseInt(String(b.to ?? '').replace(/\D/g, ''), 10);
   const sid = `STATION_${String(n).padStart(2, '0')}`;
-  if (!room.stations[sid]) return res.status(400).json({ error: `실험 공간에 ${sid}가 없어요` });
+  if (!room.stations[sid]) return res.status(400).json({ error: `실험 공간에 ${sid} 없음` });
   if (!['N', 'E', 'S', 'W'].includes(b.heading)) return res.status(400).json({ error: '방향은 N, E, S, W 중 하나' });
   carCmd = { go: sid, heading: b.heading, at: Date.now() };
   lockLayout(sid, '화면 버튼');
@@ -520,7 +520,7 @@ app.post('/car/route', canWrite, (req, res) => {
   const b = req.body || {};
   if (b.mode === 'room') return roomRoute(b, res);
   const near = carUpdate({ ...b, state: 'ROUTING' });
-  if (!near) return res.status(409).json({ error: '차가 들은 스테이션 신호가 없어요 (스테이션 가까이로 옮기거나 스테이션 전원 확인)' });
+  if (!near) return res.status(409).json({ error: '자동차가 받은 스테이션 신호 없음 (스테이션 가까이로 옮기거나 전원 확인)' });
   let to = String(b.to || '').replace(/\s/g, '');
   if (/^\d{4}$/.test(to)) to = `6F_D_${to.slice(1)}`;
   else if (!to.startsWith('6F_')) to = `6F_${to.startsWith('D_') ? to : 'D_' + to}`;
@@ -539,13 +539,13 @@ function roomRoute(b, res) {
   const n = parseInt(String(b.to || '').replace(/\D/g, ''), 10);
   const sid = `STATION_${String(n).padStart(2, '0')}`;
   const target = room.stations[sid];
-  if (!target) return res.status(400).json({ error: `실험 공간에 ${sid}가 없어요` });
+  if (!target) return res.status(400).json({ error: `실험 공간에 ${sid} 없음` });
   const from = car.roomPos;
-  if (!from) return res.status(409).json({ error: '차가 들은 스테이션 신호가 없어요 (스테이션 전원 확인)' });
+  if (!from) return res.status(409).json({ error: '자동차가 받은 스테이션 신호 없음 (스테이션 전원 확인)' });
   lockLayout(sid, '경로 요청');
   const r = planRoomRoute(from, target, b.heading, 0.15);   // 스테이션 15cm 앞에서 멈춤
   if (r.error) return res.status(400).json(r);
-  const warn = !from.src && from.n < 3 ? `스테이션 ${from.n}개만 들려서 차 위치가 부정확할 수 있어요` : null;
+  const warn = !from.src && from.n < 3 ? `스테이션 ${from.n}개만 연결되어 자동차 위치가 부정확할 수 있음` : null;
   car.route = { to: sid, route: r.route, steps: r.steps, meters: r.meters, roomPath: r.path, endHeading: r.endHeading };
   car.dest = sid;
   console.log(`[로봇·실험 공간] (${from.x}, ${from.y})m${from.src ? (from.src === 'manual' ? ' (직접 지정)' : ' (지난 도착 지점)') : ''}, ${b.heading} 방향 → ${label(sid)}: ${r.route || '이미 도착'} (${r.meters}m)${warn ? ' ⚠ ' + warn : ''}`);

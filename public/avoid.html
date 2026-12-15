@@ -112,7 +112,7 @@
             <text x="54" y="42" font-size="11" fill="#8b95a1">20cm</text>
           </svg>
           <p class="note" hidden>차 크기 가로 15cm × 세로 20cm. 아래 거리 예상은 속도 <span id="spd">20</span>cm/s,
-            90° 회전 <span id="t90">0.9</span>초 기준이에요 (TEST SPEED, TEST GYRO로 잰 값으로 바꾸면 더 정확).</p>
+            90° 회전 <span id="t90">0.9</span>초 기준 (TEST SPEED, TEST GYRO로 잰 값으로 바꾸면 더 정확).</p>
         </div>
       </div>
     </div>
@@ -125,7 +125,7 @@
       <span id="msg"></span>
     </div>
     <div id="keyRow" hidden style="margin-top:12px">
-      기기 키가 필요해요: <input id="key" type="password" placeholder="DEVICE_KEY" autocomplete="off">
+      기기 키: <input id="key" type="password" placeholder="DEVICE_KEY" autocomplete="off">
       <button class="ghost" id="keySave">키 저장 후 다시 저장</button>
     </div>
   </section>
@@ -192,20 +192,20 @@ function render() {
     .map(s => `<span>${s}</span>`).join('');
   const dirty = avoid !== st.cfg.avoid || learnOn !== st.cfg.learnOn || faceStart !== (st.cfg.faceStart !== false) || Object.keys(st.limits).some(k => form[k] !== st.cfg[k]);
   $('save').disabled = !dirty;
-  if (form.safeCm > form.trigCm) { $('msg').textContent = '병합 안전 거리는 대응 시작 거리보다 작아야 해요'; $('msg').className = 'err'; $('save').disabled = true; }
-  else if (dirty) { $('msg').textContent = '바꾼 값이 있어요 (노란 칸)'; $('msg').className = ''; }
+  if (form.safeCm > form.trigCm) { $('msg').textContent = '병합 안전 거리는 대응 시작 거리보다 작아야 함'; $('msg').className = 'err'; $('save').disabled = true; }
+  else if (dirty) { $('msg').textContent = '변경된 값 있음 (노란 칸)'; $('msg').className = ''; }
 }
 
 function renderStatus() {
   const c = st.car, cfgName = st.presets[st.cfg.avoid].name;
   const time = new Date(st.cfg.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
   let html = `<span class="pill">서버 설정 #${st.cfg.ver} · ${cfgName} · ${time} 저장</span>`;
-  if (!c) html += `<span class="pill warn">차 연결 안 됨 — 차 ESP32를 켜면 자동으로 받아 가요</span>`;
+  if (!c) html += `<span class="pill warn">차 연결 안 됨 (차 esp32를 켜면 자동 적용)</span>`;
   else {
     const carName = c.avoid ? (st.presets[c.avoid]?.name || c.avoid) : '알 수 없음';
     html += c.applied ? `<span class="pill ok">차 적용 완료 · 지금 ${carName}</span>`
       : `<span class="pill warn">차 적용 대기${c.state === 'DRIVING' ? ' (주행 중 → 멈추면 적용)' : ' (5초 안에 적용)'} · 지금 ${carName}</span>`;
-    if (c.brainVer == null) html += `<span class="pill warn">차 펌웨어가 옛 버전이면 설정을 못 받아요 (car_nav.ino 새로 업로드)</span>`;
+    if (c.brainVer == null) html += `<span class="pill warn">차 펌웨어가 옛 버전이면 설정 수신 불가 (car_nav.ino 새로 업로드)</span>`;
   }
   $('status').innerHTML = html;
 }
@@ -218,11 +218,11 @@ async function load() {
 async function save(body) {
   $('msg').textContent = '저장 중…'; $('msg').className = '';
   const res = await fetch('/brain/config', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Key': keyHeader() }, body: JSON.stringify(body) });
-  if (res.status === 401 || res.status === 403) { $('keyRow').hidden = false; $('msg').textContent = '기기 키가 맞지 않아요'; $('msg').className = 'err'; return; }
+  if (res.status === 401 || res.status === 403) { $('keyRow').hidden = false; $('msg').textContent = '기기 키 불일치'; $('msg').className = 'err'; return; }
   const j = await res.json();
   if (!res.ok) { $('msg').textContent = j.error || '저장 실패'; $('msg').className = 'err'; return; }
   st = j; loadForm(); render(); renderStatus();
-  $('msg').textContent = `저장했어요 (설정 #${st.cfg.ver}) — 차가 받아 가면 위에 "적용 완료"가 떠요`;
+  $('msg').textContent = `저장 완료 (설정 #${st.cfg.ver}). 차가 받으면 위에 "적용 완료" 표시`;
 }
 $('save').onclick = () => save({ avoid, learnOn, faceStart, ...form });
 $('reset').onclick = () => {

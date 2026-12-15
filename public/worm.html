@@ -86,7 +86,7 @@
       <span id="carPill" class="pill">차 상태 확인 중…</span>
       <span class="pill" id="thPill">문턱 30</span>
       <span style="flex:1"></span>
-      <span class="muted" id="srcHelp" hidden>버튼을 눌러 "앞에 장애물이 있을 때" 한 번의 판단을 재생해요.</span>
+      <span class="muted" id="srcHelp" hidden>버튼을 눌러 "앞에 장애물이 있을 때" 판단 1회 재생</span>
     </div>
   </section>
 
@@ -122,13 +122,13 @@
       <div class="steps">
         <div class="step" id="s1"><div class="t"><b class="n">1</b>센서</div>
           <svg id="sens" viewBox="0 0 300 150" width="100%" height="140" aria-label="초음파 거리"></svg>
-          <div class="d" id="s1d">앞이 30cm 안쪽이면 장애물 대응이 시작돼요.</div></div>
+          <div class="d" id="s1d">앞 30cm 안쪽이면 장애물 대응 시작</div></div>
         <div class="step" id="s2"><div class="t"><b class="n">2</b>코 감각뉴런 자극</div><div class="d" id="s2d">—</div></div>
         <div class="step" id="s3"><div class="t"><b class="n">3</b>뉴런 발화·전달</div><div class="d" id="s3d">—</div></div>
         <div class="step" id="s4"><div class="t"><b class="n">4</b>왼쪽·오른쪽 근육 합</div>
           <div class="mbar"><span>왼쪽 L</span><div class="track"><div class="fill" id="barL"></div></div><span class="v" id="vL">0</span></div>
           <div class="mbar"><span>오른쪽 R</span><div class="track"><div class="fill" id="barR"></div></div><span class="v" id="vR">0</span></div>
-          <div class="d" id="s4d">몸통 근육 34개씩의 값을 더해요.</div></div>
+          <div class="d" id="s4d">몸통 근육 34개씩의 값 합산</div></div>
         <div class="step" id="s5"><div class="t"><b class="n">5</b>바퀴 동작 결정</div><div class="d" id="s5d">—</div><div class="chips" id="acts"></div></div>
       </div>
     </section>
@@ -138,7 +138,7 @@
     <h2>판단 기록</h2>
     <div class="tablewrap"><table>
       <thead><tr><th>#</th><th>출처</th><th>시각</th><th>방식</th><th class="num">앞</th><th class="num">왼/오</th><th class="num">발화</th><th class="num">L</th><th class="num">R</th><th>동작</th></tr></thead>
-      <tbody id="hist"><tr><td colspan="10" class="muted">아직 판단이 없어요.</td></tr></tbody>
+      <tbody id="hist"><tr><td colspan="10" class="muted">판단 기록 없음</td></tr></tbody>
     </table></div>
   </section>
 </div>
@@ -176,7 +176,7 @@ function run() {
 function decide(L, R) {
   const a = [], add = (c, ms) => a.push(c + ms);
   const T = ACT_MS.turn, M = ACT_MS.move, H = ACT_MS.hold;
-  if (L === 0 && R === 0) { add('H', H); return { acts: a, why: '두 근육 모두 <b>0</b> — 아직 신호가 근육까지 안 왔어요 → <b>멈춰서 기다림</b>' }; }
+  if (L === 0 && R === 0) { add('H', H); return { acts: a, why: '두 근육 모두 <b>0</b> — 아직 신호가 근육까지 도달하지 않음 → <b>멈춰서 기다림</b>' }; }
   if (R <= 0 && L < 0) {
     const tr = R / L; let why = '두 근육 모두 <b>음수(−)</b> → <b>뒤로</b>';
     if (tr <= 0.6) { add('L', T); why = `두 근육 모두 −, 왼쪽이 훨씬 셈 (R/L = ${tr.toFixed(2)} ≤ 0.6) → <b>왼쪽으로 돌고 뒤로</b>`; }
@@ -341,7 +341,7 @@ async function play(d) {
   vis.fired = new Set(); vis.stim = new Set(); vis.edgesFrom = []; vis.muscle = false; vis.values = d.valuesBefore || null;
   vis.musVals = null;
   $('acts').innerHTML = ''; bars(0, 0);
-  ['s2d', 's3d', 's5d'].forEach(id => $(id).innerHTML = '—'); $('s4d').textContent = '몸통 근육 34개씩의 값을 더해요.';
+  ['s2d', 's3d', 's5d'].forEach(id => $(id).innerHTML = '—'); $('s4d').textContent = '몸통 근육 34개씩의 값 합산';
   draw();
   // 1 센서
   stepOn(1); sensors(d.f, d.l, d.r);
@@ -363,14 +363,14 @@ async function play(d) {
     draw(); await sleep(140 * sp);
   }
   $('s3d').innerHTML = fired.length
-    ? `쌓인 값이 문턱 <b>±${d.th}</b>을 넘은 뉴런 <b>${d.n}개</b>가 발화해서 다음 뉴런으로 신호를 넘겼어요` + (fired.length ? `<br>${fired.filter(n => NET.kind[n] === 0).slice(0, 10).map(n => NET.name[n]).join(' · ')}${fired.length > 10 ? ' …' : ''}` : '')
-    : `문턱 <b>±${d.th}</b>을 넘은 뉴런이 <b>없어요</b> — 아직 값이 덜 쌓였어요`;
+    ? `쌓인 값이 문턱 <b>±${d.th}</b>을 넘은 뉴런 <b>${d.n}개</b>가 발화해서 다음 뉴런으로 신호 전달` + (fired.length ? `<br>${fired.filter(n => NET.kind[n] === 0).slice(0, 10).map(n => NET.name[n]).join(' · ')}${fired.length > 10 ? ' …' : ''}` : '')
+    : `문턱 <b>±${d.th}</b>을 넘은 뉴런이 <b>없음</b> (아직 값이 덜 쌓임)`;
   if (d.valuesAfter) vis.values = d.valuesAfter;
   draw(); await sleep(600 * sp);
   // 4 근육 합
   stepOn(4); vis.muscle = true; vis.musVals = d.valuesBefore || null; draw(); bars(d.L, d.R);
   $('s4d').innerHTML = d.mode === 'L'
-    ? '학습 모드는 근육 합 대신, 발화한 뉴런 패턴에 배운 출력 연결을 곱해 동작을 골라요'
+    ? '학습 모드는 근육 합 대신, 발화한 뉴런 패턴에 배운 출력 연결을 곱해 동작 선택'
     : `왼쪽 근육 합 <b>${d.L}</b>, 오른쪽 근육 합 <b>${d.R}</b>`;
   await sleep(800 * sp);
   // 5 판단
@@ -435,8 +435,8 @@ document.querySelectorAll('#srcSeg button').forEach(b => b.onclick = () => {
   src = b.dataset.src;
   document.querySelectorAll('#srcSeg button').forEach(x => x.classList.toggle('on', x === b));
   $('simCtrl').style.display = $('simSliders').style.display = src === 'sim' ? '' : 'none';
-  $('srcHelp').textContent = src === 'sim' ? '버튼을 눌러 "앞에 장애물이 있을 때" 한 번의 판단을 재생해요.'
-    : '차가 커넥톰·병합·학습 모드로 장애물을 만나면, 다음 위치 보고(5초 이내) 때 판단 기록이 와서 순서대로 재생돼요.';
+  $('srcHelp').textContent = src === 'sim' ? '버튼을 눌러 "앞에 장애물이 있을 때" 판단 1회 재생'
+    : '차가 커넥톰·병합·학습 모드로 장애물을 만나면, 다음 위치 보고(5초 이내) 때 판단 기록을 받아 순서대로 재생';
   setBusy(); pumpCar();
 });
 
@@ -451,7 +451,7 @@ async function carStatus() {
     const c = s.car;
     $('carPill').className = 'pill ' + (c ? (c.avoid === 'R' ? 'warn' : 'ok') : '');
     $('carPill').textContent = !c ? '차 연결 안 됨' : c.avoid === 'R'
-      ? '차: 기존(규칙) 모드 — 장애물 설정에서 커넥톰·병합으로 바꾸면 판단이 보여요'
+      ? '차: 기존(규칙) 모드 — 장애물 설정에서 커넥톰·병합으로 바꾸면 판단 표시'
       : `차 연결됨 · ${MODE[c.avoid] || c.avoid} 모드`;
   } catch (e) { $('carPill').textContent = '서버 연결 안 됨'; }
 }

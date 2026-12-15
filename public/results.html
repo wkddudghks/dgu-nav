@@ -51,7 +51,7 @@
       <div class="row"><a href="/carlog.csv" download>CSV 내려받기</a><button id="clear" type="button">기록 지우기</button></div>
     </div>
     <table><thead><tr><th>시각</th><th>모드</th><th>목적지</th><th>결과</th><th>시간(초)</th><th>장애물</th><th>막힌 시간(초)</th><th>최소 앞거리(cm)</th><th>접촉</th><th>탈출</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="10" class="muted">아직 기록이 없어요. 로봇카로 한 번 주행해 보세요.</td></tr></tbody></table>
+      <tbody id="rows"><tr><td colspan="10" class="muted">기록 없음. 로봇카로 주행하면 자동 기록</td></tr></tbody></table>
   </section>
   <p class="muted" id="msg"></p>
 </div>
@@ -79,14 +79,14 @@ function render() {
     <td>${(MODES.find(m => m[0] === r.mode) || [, r.mode])[1]}</td><td>${r.dest} (${r.route})</td>
     <td style="color:${r.result === "ARRIVED" ? "var(--ok)" : "var(--bad)"}">${r.result}</td>
     <td>${f(r.time)}</td><td>${r.episodes ?? "–"}</td><td>${f(r.blocked)}</td><td>${r.minFront ?? "–"}</td><td>${r.touches ?? "–"}</td><td>${r.escapes ?? "–"}</td></tr>`).join("")
-    : '<tr><td colspan="10" class="muted">아직 기록이 없어요. 로봇카로 한 번 주행해 보세요.</td></tr>';
+    : '<tr><td colspan="10" class="muted">기록 없음. 로봇카로 주행하면 자동 기록</td></tr>';
 }
 fetch("/carlog.json").then(r => r.json()).then(d => { data = d; render(); });
 if (typeof io !== "undefined") io().on("carlog", row => { if (row === null) data = []; else data.push(row); render(); });
 $("clear").onclick = async () => {
   let key = ""; try { key = localStorage.getItem("dgu-key") || ""; } catch (e) {}
   const r = await fetch("/carlog/clear", { method: "POST", headers: { "X-Device-Key": key } });
-  $("msg").textContent = r.ok ? "기록을 지웠어요." : "지우려면 방 측정 화면에서 관리 키를 먼저 저장하세요 (" + r.status + ")";
+  $("msg").textContent = r.ok ? "기록 삭제 완료" : "삭제하려면 실험 공간 화면에서 관리 키 먼저 저장 (" + r.status + ")";
 };
 render();
 </script>
