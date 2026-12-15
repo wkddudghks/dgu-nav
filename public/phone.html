@@ -123,20 +123,8 @@
           <tbody id="st"></tbody>
         </table>
       </section>
-
-      <section>
-        <h2>오차 기록 <span class="muted" id="avg"></span></h2>
-        <div class="row" style="margin-bottom:8px">
-          <span class="muted" id="actualTxt">지도에서 실제 위치를 눌러 주세요</span>
-        </div>
-        <div class="row" style="margin-bottom:8px">
-          <button id="rec" type="button">오차 기록하기</button>
-          <button id="clear" type="button" class="ghost">지우기</button>
-        </div>
-        <table><thead><tr><th>#</th><th>실제</th><th>추정</th><th>오차</th></tr></thead>
-          <tbody id="log"></tbody></table>
-      </section>
     </div>
+  <div hidden><span id="avg"></span><span id="actualTxt"></span><button id="rec"></button><button id="clear"></button><table><tbody id="log"></tbody></table></div>
   </main>
 </div>
 
@@ -469,7 +457,7 @@ c.addEventListener('pointerdown', e => {
     if (d < bd) { bd = d; hit = id; }
   }
   if (hit) { drag = hit; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; render(); return; }
-  if (m.x >= 0 && m.y >= 0 && m.x <= room.width && m.y <= room.height) { actual = { x: r1(m.x), y: r1(m.y) }; render(); }
+  if (m.x >= 0 && m.y >= 0 && m.x <= room.width && m.y <= room.height) { /* 오차 기록 칸을 없애서 빈 곳 클릭은 아무 동작 안 함 */ }
 });
 c.addEventListener('pointermove', e => {
   const m = toM(e);

@@ -1,18 +1,20 @@
 // 화면 선택 막대: 모든 페이지 맨 위에 붙음 (<script src="/nav.js"></script>)
-//  내 폰 위치 · 자동차 부르기 · 신공학관 길찾기 | 개선 방안(커넥톰 비교 · 커넥톰 판단)
+//  실험 공간(내 폰 위치, 자동차 부르기) · 신공학관 길찾기 · 장애물 대응 | 개선 방안(커넥톰 비교, 커넥톰 판단, 주행 기록)
 //  밝은 화면(토스 스타일)과 Pretendard 글꼴도 여기서 모든 페이지에 적용
 (function () {
-  // 전시(시연 순서: 스테이션 배치 -> 폰 위치 -> 자동차 호출 -> 커넥톰)에 필요한 화면만 메뉴에 둠
-  //  실험 공간(전체)·장애물 대응·주행 기록·간격 보정 화면은 주소로만 들어갈 수 있음
-  const PAGES = [
-    { href: '/phone.html',   match: ['/', '/phone.html'], label: '내 폰 위치' },
-    { href: '/car.html',     match: ['/car.html'],        label: '자동차 부르기' },
-    { href: '/index.html',   match: ['/index.html'],      label: '신공학관 길찾기' },
-  ];
-  // 개선 방안: 따로 묶어서 하나의 메뉴로 보여 주고, 들어가면 아래에 하위 탭이 나옴
-  const IMPROVE = [
-    { href: '/brain.html',   match: ['/brain.html'],     label: '커넥톰 비교' },
-    { href: '/worm.html',    match: ['/worm.html'],      label: '커넥톰 판단' },
+  // 메뉴: 실험 공간(내 폰 위치·자동차 부르기) · 신공학관 길찾기 · 장애물 대응 | 개선 방안(커넥톰 비교·커넥톰 판단·주행 기록)
+  //  묶음 메뉴는 누르면 첫 화면으로 가고, 그 안에서는 위쪽 하위 탭으로 옮겨 다님
+  const MENU = [
+    { label: '실험 공간', items: [
+      { href: '/phone.html', match: ['/', '/phone.html', '/room.html'], label: '내 폰 위치' },
+      { href: '/car.html',   match: ['/car.html'],                      label: '자동차 부르기' } ] },
+    { href: '/index.html', match: ['/index.html'], label: '신공학관 길찾기' },
+    { href: '/avoid.html', match: ['/avoid.html'], label: '장애물 대응' },
+    { sep: true },
+    { label: '개선 방안', items: [
+      { href: '/brain.html',   match: ['/brain.html'],   label: '커넥톰 비교' },
+      { href: '/worm.html',    match: ['/worm.html'],    label: '커넥톰 판단' },
+      { href: '/results.html', match: ['/results.html'], label: '주행 기록' } ] },
   ];
   const here = location.pathname;
   const css = `
@@ -56,15 +58,16 @@
   const nav = document.createElement('nav');
   nav.className = 'dgu-nav';
   const link = p => `<a href="${p.href}" class="${p.match.includes(here) ? 'on' : ''}">${p.label}</a>`;
-  const inImprove = IMPROVE.some(p => p.match.includes(here));
-  nav.innerHTML = '<span class="brand"><i>DGU</i> 길안내</span>' + PAGES.map(link).join('')
-    + '<span class="sep"></span>'
-    + `<a href="${IMPROVE[0].href}" class="imp ${inImprove ? 'on' : ''}">개선 방안 <small>커넥톰</small></a>`;
+  const group = MENU.find(m => m.items && m.items.some(p => p.match.includes(here)));
+  nav.innerHTML = '<span class="brand"><i>DGU</i> 길안내</span>' + MENU.map(m =>
+    m.sep ? '<span class="sep"></span>'
+    : m.items ? `<a href="${m.items[0].href}" class="${m === group ? 'on' : ''}">${m.label}</a>`
+    : link(m)).join('');
   document.body.prepend(nav);
-  if (inImprove) {   // 개선 방안 페이지: 하위 탭
+  if (group) {   // 묶음 메뉴 안의 페이지: 하위 탭
     const sub = document.createElement('div');
     sub.className = 'dgu-sub';
-    sub.innerHTML = '<span class="eyebrow">개선 방안</span><span class="seg">' + IMPROVE.map(link).join('') + '</span>';
+    sub.innerHTML = `<span class="eyebrow">${group.label}</span><span class="seg">` + group.items.map(link).join('') + '</span>';
     nav.after(sub);
     document.addEventListener('DOMContentLoaded', () => {   // 본문 폭에 맞춰 본문 맨 위로 옮김
       const host = document.querySelector('.wrap');
