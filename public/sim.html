@@ -66,7 +66,6 @@
       <span class="ctl" id="depthCtl"><label class="k">ㄷ자 길이</label><input type="range" id="depth" min="40" max="160" step="5" value="90"><b id="depthV">90cm</b></span>
       <span class="ctl"><label class="k">처음 방향</label><input type="range" id="head" min="-180" max="180" step="5" value="0"><b id="headV">0°</b></span>
       <button class="btn ghost" id="headReset" style="padding:7px 12px;font-size:13px">방향 0°</button>
-      <label class="k" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="esc" checked> 자동 후진 탈출 <span class="muted">(차와 같음 · 규칙 제외)</span></label>
     </div>
     <div class="bar" style="margin-top:14px">
       <label class="k">지도 번호</label><input type="number" id="seed" value="1" min="0" max="9999">
@@ -82,7 +81,7 @@
       <canvas id="cv"></canvas>
       <div class="legend">
         <span><i style="background:#3182f6"></i>로봇</span><span><i style="background:#f04452"></i>충돌</span>
-        <span><i style="background:#f59f00"></i>반복 갇힘</span><span><i style="background:#0b7285"></i>자동 후진 탈출</span><span><i style="background:#9775fa"></i>규칙과 다른 선택 (학습)</span>
+        <span><i style="background:#f59f00"></i>반복 갇힘</span><span><i style="background:#9775fa"></i>규칙과 다른 선택 (학습)</span>
         <span><i style="background:#12b886"></i>목표 (ㄷ자는 입구 밖)</span>
       </div>
     </section>
@@ -95,7 +94,6 @@
           <span>장애물 대응</span><b id="sE">0번</b>
           <span>충돌</span><b id="sC">0번</b>
           <span>반복 갇힘</span><b id="sS">0번</b>
-          <span>자동 후진 탈출</span><b id="sX">0번</b>
           <span id="sMk">규칙과 다른 선택</span><b id="sM">0번</b>
         </div>
       </section>
@@ -195,8 +193,8 @@ function ray(w, x, y, th, maxd = 1.0) {
   while (d < maxd) { if (!isFree(w, x + d * c, y + d * s)) return d - R_ROBOT; d += RES; }
   return maxd;
 }
-function sonar(w, x, y, th, rnd, rel = 0, maxd = 1.0) {
-  const d = Math.min(...[-15, 0, 15].map(a => ray(w, x, y, th + (rel + a) * Math.PI / 180, maxd)));
+function sonar(w, x, y, th, rnd, rel = 0) {
+  const d = Math.min(...[-15, 0, 15].map(a => ray(w, x, y, th + (rel + a) * Math.PI / 180)));
   return Math.max(0, d * 100 + rnd.gauss(0, 2));
 }
 
@@ -292,7 +290,6 @@ class Robot {
     Object.assign(this, { w, policy, rnd });
     [this.x, this.y, this.th] = w.start; this.t = 0; this.wp = 0; this.collisions = 0; this.blk = false;
     this.done = false; this.lastEnd = -9; this.consec = 0; this.queue = []; this.pending = false; this.escapes = 0;
-    this.escN = 0; this.inEp = false; this.epH = 0; this.trapSince = null; this.autoEsc = false;
     this.trail = [[this.x, this.y]]; this.pos = []; this.marks = []; this.events = 0; this.mismatch = 0; this.stuckN = 0; this.last = null;
   }
   get over() { return this.done || this.t >= this.w.limit; }
@@ -314,60 +311,13 @@ class Robot {
     else { const [gx, gy] = this.w.wps[this.w.wps.length - 1]; this.done = Math.hypot(this.x - gx, this.y - gy) < this.w.goal_r; }
   }
   push(steps) { for (const [k, d] of steps) for (let i = 0; i < Math.round(d / DT); i++) this.queue.push(k); }
-  // 큐 맨 앞에 끼워 넣기: ['back', 0.25] 같은 동작 또는 함수(그 시점의 센서로 다음 동작을 정함)
-  front(...items) {
-    const out = [];
-    for (const it of items) { if (typeof it === 'function') out.push(it); else for (let i = 0; i < Math.round(it[1] / DT); i++) out.push(it[0]); }
-    this.queue.unshift(...out);
-  }
-  sense(rel) { return sonar(this.w, this.x, this.y, this.th, this.rnd, rel, 2.0); }
-  // ㄷ자 자동 후진 탈출 — 우노 car_uno.ino trapEscape(): 커넥톰·병합·학습 모드에서 앞·왼쪽·오른쪽이 4초 넘게 모두 30cm 안쪽이면
-  //  ① 양옆이 45cm 넘게 트일 때까지 0.25초씩 후진(최대 4초) → 15cm 더 후진  ② 넓은 쪽으로 90° 회전
-  //  ③ 원래 방향 쪽 초음파가 (안쪽 벽 거리 + 30cm)보다 멀어질 때까지 최대 80cm 전진 → 15cm 더  ④ 원래 진행 방향으로 회전
-  trapEscape() {
-    const r = this, T0 = r.t, legH = r.epH, cm = c => c / 100 / V;   // cm → 초 (이 로봇 속도 기준)
-    r.escN++; r.marks.push(['e', r.x, r.y]);
-    const finish = () => {
-      const d = ((legH - r.th + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-      if (Math.abs(d) > 0.07) r.front([d > 0 ? 'left' : 'right', Math.abs(d) / OMEGA]);
-    };
-    const fwdUntil = (left) => { if (left <= 0 || r.sense(0) < TRIG) return finish(); r.front(['fwd', Math.min(0.2, left)], () => fwdUntil(left - 0.2)); };
-    const search = (right, depth, done) => {
-      const openCm = Math.max(depth + 30, TRIG + 15);
-      if (done >= cm(80) || r.sense(0) < TRIG) return finish();
-      if (r.sense(right ? 60 : -60) > openCm) return fwdUntil(cm(15));
-      r.front(['fwd', 0.15], () => search(right, depth, done + 0.15));
-    };
-    const afterBack = () => {
-      const depth = r.sense(0), right = r.sense(-60) > r.sense(60);
-      r.front([right ? 'right' : 'left', (Math.PI / 2) / OMEGA], () => search(right, depth, 0));
-    };
-    const back = () => {
-      if (r.t - T0 >= 4.0) return afterBack();
-      r.front(['back', 0.25], () => {
-        if (r.sense(60) > 45 && r.sense(-60) > 45) r.front(['back', cm(15)], afterBack); else back();
-      });
-    };
-    back();
-  }
   tick() {
     if (this.over) return false;
-    while (this.queue.length && typeof this.queue[0] === 'function') this.queue.shift().call(this);
     if (!this.queue.length) {
       if (this.pending) { this.lastEnd = this.t; this.pending = false; if (this.policy.after) this.policy.after(this, sonar(this.w, this.x, this.y, this.th, this.rnd)); }
       const f = sonar(this.w, this.x, this.y, this.th, this.rnd);
-      if (f >= TRIG) { this.inEp = false; this.trapSince = null; }
       if (f < TRIG) {
         const l = sonar(this.w, this.x, this.y, this.th, this.rnd, 60), r = sonar(this.w, this.x, this.y, this.th, this.rnd, -60);
-        if (!this.inEp) { this.inEp = true; this.epH = this.th; this.trapSince = null; }      // 장애물 대응 시작 = 이 방향으로 돌아옴
-        if (this.autoEsc) {
-          if (l < TRIG && r < TRIG) { if (this.trapSince === null) this.trapSince = this.t; } else this.trapSince = null;
-          if (this.trapSince !== null && this.t - this.trapSince > 4.0) {
-            this.trapSince = null; this.trapEscape(); this.pending = true;
-            this.last = { kind: 'trapEsc', steps: [], f, l, r, t: this.t, stuck: false };
-            return true;
-          }
-        }
         this.consec = this.t - this.lastEnd < STUCK_GAP ? this.consec + 1 : 1;
         const stuck = this.consec >= STUCK_N;
         const d = this.policy.react(this, f, l, r, stuck);
@@ -387,12 +337,9 @@ class Robot {
     return true;
   }
 }
-let ESC_ON = true;          // 자동 후진 탈출 (차의 우노와 같음: 규칙 모드에는 없음)
 function newRobot(kind, seed, key, opt, popts) {
   const w = makeWorld(kind, Rng(seed * 2 + 1), opt);
-  const rb = new Robot(w, makePolicy(key, seed, popts), Rng(seed * 7 + 1));
-  rb.autoEsc = ESC_ON && key !== 'R';
-  return rb;
+  return new Robot(w, makePolicy(key, seed, popts), Rng(seed * 7 + 1));
 }
 
 // ===== 화면 =====
@@ -432,8 +379,8 @@ function draw() {
   } else { const [gx, gy] = P(...w.wps[w.wps.length - 1]); ctx.beginPath(); ctx.arc(gx, gy, w.goal_r * S, 0, 7); ctx.fill(); ctx.stroke(); }
   ctx.strokeStyle = 'rgba(49,130,246,.45)'; ctx.lineWidth = 2; ctx.beginPath();
   rb.trail.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke();
-  for (const [k, x, y] of rb.marks) { const [a, b] = P(x, y); ctx.fillStyle = k === 'c' ? '#f04452' : k === 's' ? 'rgba(245,159,0,.55)' : k === 'e' ? '#0b7285' : '#9775fa';
-    ctx.beginPath(); ctx.arc(a, b, k === 'c' || k === 'e' ? 6 : 4, 0, 7); ctx.fill(); }
+  for (const [k, x, y] of rb.marks) { const [a, b] = P(x, y); ctx.fillStyle = k === 'c' ? '#f04452' : k === 's' ? 'rgba(245,159,0,.55)' : '#9775fa';
+    ctx.beginPath(); ctx.arc(a, b, k === 'c' ? 5 : 4, 0, 7); ctx.fill(); }
   for (const rel of (rb.policyKey === 'R' ? [0] : [0, 60, -60])) {
     const th = rb.th + rel * Math.PI / 180, d = ray(w, rb.x, rb.y, th) + R_ROBOT, near = rel === 0 && d - R_ROBOT < TRIG / 100;
     const [a, b] = P(rb.x, rb.y), [c, e] = P(rb.x + d * Math.cos(th), rb.y + d * Math.sin(th));
@@ -449,7 +396,7 @@ function draw() {
 const SIDE_KO = { L: '왼쪽 코 뉴런', R: '오른쪽 코 뉴런', B: '양쪽 코 뉴런' };
 function side() {
   $('sT').textContent = rb.t.toFixed(1) + '초'; $('sE').textContent = rb.events + '번'; $('sC').textContent = rb.collisions + '번';
-  $('sM').textContent = rb.mismatch + '번'; $('sS').textContent = rb.stuckN + '번'; $('sX').textContent = rb.escN + '번';
+  $('sM').textContent = rb.mismatch + '번'; $('sS').textContent = rb.stuckN + '번';
   const p = $('stPill');
   if (rb.done) { p.className = 'pill ok'; p.textContent = kind === 'trap' ? '탈출 성공' : '도착'; }
   else if (rb.t >= rb.w.limit) { p.className = 'pill bad'; p.textContent = '시간 초과'; }
@@ -458,7 +405,6 @@ function side() {
   if (!d) { $('dec').textContent = '장애물을 만나면 표시'; return; }
   let h = `<b>${d.t.toFixed(1)}초</b> · 앞 ${d.f.toFixed(0)}cm` + (d.kind === 'rule' || d.kind === 'hybEsc' && !d.pre ? '' : `, 왼쪽 ${d.l.toFixed(0)}cm, 오른쪽 ${d.r.toFixed(0)}cm`) + '<br>';
   if (d.stuck) h += '<span class="pill warn">반복 갇힘</span> ';
-  if (d.kind === 'trapEsc') { $('dec').innerHTML = h + '초음파 3개가 4초 넘게 모두 30cm 안쪽 → <b>자동 후진 탈출</b><br>양옆이 트일 때까지 후진 → 넓은 쪽으로 90° → 원래 방향이 트일 때까지 전진 → 원래 방향'; return; }
   if (d.kind === 'rule') h += '규칙: 앞 초음파만 사용 → 물러나 오른쪽으로 비켜 감<br>';
   if (d.pre) h += `앞 ${SAFE_CM}cm 안쪽 → 먼저 후진<br>`;
   if (d.kind === 'hybEsc') h += `${HYB_STUCK}초 동안 못 움직임 → 규칙으로 탈출 (물러나 오른쪽)<br>`;
@@ -494,7 +440,6 @@ $('depth').oninput = () => { sliders(); reset(); };
 $('head').oninput = () => { sliders(); reset(); };
 $('headReset').onclick = () => { $('head').value = 0; sliders(); reset(); };
 seg('kindSeg', v => { kind = v; reset(); });
-$('esc').onchange = e => { ESC_ON = e.target.checked; reset(); };
 seg('speedSeg', v => { speed = +v; });
 seg('learnSeg', v => { learnKey = v; reset(); });
 window.addEventListener('resize', () => rb && draw());
@@ -502,7 +447,7 @@ window.addEventListener('resize', () => rb && draw());
 // ---- 100회 비교 (지금 ㄷ자 길이·처음 방향 ±10°) ----
 $('batch').onclick = async () => {
   const btn = $('batch'); btn.disabled = true; const N = 100, out = {}, o = opt(10);
-  $('batchCond').textContent = `· ㄷ자 길이 ${Math.round(o.depth * 100)}cm, 처음 방향 ${o.head}° ±10°, 자동 후진 탈출 ${ESC_ON ? '켬' : '끔'}`;
+  $('batchCond').textContent = `· ㄷ자 길이 ${Math.round(o.depth * 100)}cm, 처음 방향 ${o.head}° ±10°`;
   const jobs = []; for (const m of MODES) for (const k of ['course', 'trap']) jobs.push([m.key, k]);
   let doneJobs = 0;
   for (const [key, k] of jobs) {
