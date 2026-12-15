@@ -60,7 +60,7 @@
     <div class="bar">
       <span class="seg" id="kindSeg"><button data-v="course">복도</button><button data-v="trap" class="on">ㄷ자</button></span>
       <span class="seg" id="modeSeg"></span>
-      <span class="seg sub" id="learnSeg"><button data-v="L" class="on">기존 학습</button><button data-v="C">오류 수정</button><button data-v="S">직접 학습</button></span>
+      <span class="seg sub" id="learnSeg"><button data-v="L" class="on">기존 학습</button><button data-v="C">오류 수정</button><button data-v="S">직접 학습</button><button data-v="N">커넥톰 없이</button></span>
     </div>
     <div class="bar" style="margin-top:14px;gap:22px">
       <span class="ctl" id="depthCtl"><label class="k">ㄷ자 길이</label><input type="range" id="depth" min="40" max="160" step="5" value="90"><b id="depthV">90cm</b></span>
@@ -112,9 +112,9 @@
         <button class="btn" id="lrRun">학습 시작</button><button class="btn ghost" id="lrReset">처음 상태로</button>
       </div>
     </div>
-    <div class="dec" style="margin-top:8px">차의 학습 모드와 같은 방식. 장애물마다 동작을 고르고, 동작 뒤 앞거리로 보상(닿음 −1 · 앞이 트임 +1 · 그 밖 0)을 받아 고른 동작의 출력 연결만 수정. 20판 학습할 때마다 같은 시험 지도(복도 40, ㄷ자 40)로 성적 측정</div>
+    <div class="dec" style="margin-top:8px">차의 학습 모드와 같은 방식을 두 가지 입력으로 동시에 학습: 커넥톰(뉴런 패턴 397개) / 커넥톰 없이(센서 상태 3가지: 왼쪽 가까움·오른쪽 가까움·비슷함). 장애물마다 동작을 고르고, 동작 뒤 앞거리로 보상(닿음 −1 · 앞이 트임 +1 · 그 밖 0)을 받아 고른 동작의 출력 연결만 수정. 20판 학습할 때마다 같은 시험 지도(복도 40, ㄷ자 40)로 성적 측정</div>
     <canvas id="lrc" style="margin-top:12px;height:260px;background:#fff"></canvas>
-    <div class="legend"><span><i style="background:#3182f6"></i>복도 도착률</span><span><i style="background:#e8590c"></i>ㄷ자 탈출률</span><span class="muted">점 = 측정값, 선 = 최근 5번 평균 · 위에서 학습 → 직접 학습을 고르면 최고 성적 때의 값으로 주행</span></div>
+    <div class="legend"><span><i style="background:#3182f6"></i>복도 도착률</span><span><i style="background:#e8590c"></i>ㄷ자 탈출률</span><span>실선 = 커넥톰 학습 · 점선 = 커넥톰 없이 학습</span><span class="muted">선 = 최근 5번 평균 · 위 학습 메뉴의 직접 학습 / 커넥톰 없이로 최고 성적 때의 값 주행</span></div>
   </section>
 
   <section>
@@ -143,12 +143,15 @@ const MODES = [
   { key: 'L', name: '학습 (기존)', color: '#e8590c', group: 'learn' },
   { key: 'C', name: '학습 (오류 수정)', color: '#12b886', group: 'learn' },
   { key: 'S', name: '학습 (직접 학습한 값)', color: '#845ef7', group: 'learn' },
+  { key: 'N', name: '학습 (커넥톰 없이)', color: '#868e96', group: 'learn' },
 ];
 const ACT_KO = { 'B300,L600,F400': '물러나 왼쪽', 'B300,R600,F400': '물러나 오른쪽', 'L800,F400': '제자리 왼쪽', 'R800,F400': '제자리 오른쪽',
                  'B300,L2000,F3000': '뒤돌아 탈출 왼쪽', 'B300,R2000,F3000': '뒤돌아 탈출 오른쪽' };
 let NET, FIX, LEARN, TOUCH = [];
-const LIVE = { W: [], lr: 0.1, eps: 0.1, updates: 0, episodes: 0 };   // 직접 학습: 이 페이지에서 학습 중인 출력 연결
-const liveZero = () => { LIVE.W = Array.from({ length: 4 }, () => new Float64Array(NET.N)); LIVE.best = null; LIVE.bestScore = -1; LIVE.bestEp = 0; LIVE.updates = 0; LIVE.episodes = 0; };
+// 직접 학습: 이 페이지에서 학습 중인 출력 연결. S = 커넥톰 뉴런 패턴 397개를 보고 학습, N = 커넥톰 없이 센서(왼쪽 가까움 / 오른쪽 가까움 / 비슷함) 3가지만 보고 학습
+const LIVES = { S: { lr: 0.1, eps: 0.1 }, N: { lr: 0.1, eps: 0.1 } };
+const LIVE = LIVES.S;
+const liveZero = () => { for (const [k, L] of Object.entries(LIVES)) { L.W = Array.from({ length: 4 }, () => new Float64Array(k === 'S' ? NET.N : 3)); L.best = null; L.bestScore = -1; L.bestEp = 0; L.updates = 0; L.episodes = 0; } };
 const liveCopy = W => W.map(r => Float64Array.from(r));
 
 function Rng(seed) {
@@ -252,19 +255,19 @@ function makePolicy(key, seed, opts = {}) {
   } };
   // 학습: 활성 뉴런 패턴 × 출력 연결 → 동작
   //  S = 직접 학습 (차의 학습 모드와 같은 규칙): 동작 뒤 앞거리로 보상 (닿음 −1 / 앞이 트임 +1 / 그 밖 0) → 고른 동작의 연결만 수정
-  if (key === 'S') {
-    const L = LIVE, train = !!opts.train, useW = train || opts.current || !L.best ? L.W : L.best;   // 주행 보기·100회 비교는 시험 성적이 가장 좋았던 값
+  if (key === 'S' || key === 'N') {
+    const L = LIVES[key], train = !!opts.train, useW = train || opts.current || !L.best ? L.W : L.best;   // 주행 보기·100회 비교는 시험 성적이 가장 좋았던 값
     let last = null;
     return { react: (rb, f, l, r) => {
       const side = l < r - 10 ? 'L' : r < l - 10 ? 'R' : 'B';
-      const idx = brain.pattern(side, false);
+      const idx = key === 'S' ? brain.pattern(side, false) : [{ L: 0, R: 1, B: 2 }[side]];   // N: 커넥톰 없이 센서 상태 하나
       const q = useW.map(row => idx.length ? idx.reduce((s, n) => s + row[n], 0) / idx.length : 0);
       let a;
       if (train && rng.random() < L.eps) a = Math.floor(rng.random() * 4);
       else { const mx = Math.max(...q); a = rng.choice(q.map((v, i) => [v, i]).filter(([v]) => v === mx).map(([, i]) => i)); }
       last = { a, q: q[a], idx };
       const act = LEARN.acts[a];
-      return { steps: parse(act), info: { kind: 'learn', side, touch: false, nIdx: idx.length, act, ruleAct: LEARN.acts[RULE_A], match: a === RULE_A } };
+      return { steps: parse(act), info: { kind: 'learn', side, touch: false, nIdx: key === 'S' ? idx.length : 0, noBrain: key === 'N', act, ruleAct: LEARN.acts[RULE_A], match: a === RULE_A } };
     }, after: (rb, f) => {
       if (!train || !last) return;
       const rw = f < 5 ? -1 : f >= TRIG ? 1 : 0, d = L.lr * (rw - last.q), row = L.W[last.a];
@@ -410,8 +413,8 @@ function side() {
   if (d.kind === 'hybEsc') h += `${HYB_STUCK}초 동안 못 움직임 → 규칙으로 탈출 (물러나 오른쪽)<br>`;
   if (d.kind === 'worm') h += `코 뉴런 전체 자극 → 발화 ${d.fired}개 · 근육 합 왼쪽 ${d.L}, 오른쪽 ${d.R}<br>`;
   if (d.kind === 'learn') {
-    h += `자극: ${SIDE_KO[d.side]}${d.touch ? ' + 앞쪽 촉각 뉴런' : ''} · 활성 뉴런 ${d.nIdx}개<br>`;
-    h += `규칙이라면: ${ACT_KO[d.ruleAct]} (앞 초음파만)<br>커넥톰 선택: <b>${ACT_KO[d.act] || d.act}</b> `;
+    h += d.noBrain ? `커넥톰 없음 · 센서 상태: ${{ L: '왼쪽이 가까움', R: '오른쪽이 가까움', B: '좌우 비슷함' }[d.side]}<br>` : `자극: ${SIDE_KO[d.side]}${d.touch ? ' + 앞쪽 촉각 뉴런' : ''} · 활성 뉴런 ${d.nIdx}개<br>`;
+    h += `규칙이라면: ${ACT_KO[d.ruleAct]} (앞 초음파만)<br>${d.noBrain ? '학습 선택' : '커넥톰 선택'}: <b>${ACT_KO[d.act] || d.act}</b> `;
     h += d.match ? '<span class="pill ok">일치</span>' : d.stuck ? '<span class="pill warn">갇힘 탈출 선택</span>' : '<span class="pill bad">불일치</span>';
     h += '<br>';
   }
@@ -469,19 +472,20 @@ $('batch').onclick = async () => {
   btn.disabled = false;
 };
 
-// ---- 학습 과정 ----
+// ---- 학습 과정: 커넥톰 학습(S)과 커넥톰 없는 학습(N)을 같은 지도·같은 순서로 동시에 ----
 let lrEnv = 'both', lrRunning = false, lrHist = [];
 seg('lrEnv', v => { lrEnv = v; });
-function lrEval() {                         // 탐색 없이(학습 끔) 고정 시험 지도에서 성적
-  const o = opt(10), res = {};
-  for (const k of ['course', 'trap']) { let ok = 0; for (let s = 0; s < 40; s++) { const r = newRobot(k, 5000 + s, 'S', o, { train: false, current: true }); while (r.tick()) {} ok += r.done ? 1 : 0; } res[k] = Math.round(ok * 2.5); }
-  if (res.course + res.trap > LIVE.bestScore) { LIVE.bestScore = res.course + res.trap; LIVE.best = liveCopy(LIVE.W); LIVE.bestEp = LIVE.episodes; res.best = true; }
+function lrEval(key) {                      // 탐색 없이(학습 끔) 고정 시험 지도에서 성적
+  const L = LIVES[key], o = opt(10), res = {};
+  for (const k of ['course', 'trap']) { let ok = 0; for (let s = 0; s < 40; s++) { const r = newRobot(k, 5000 + s, key, o, { train: false, current: true }); while (r.tick()) {} ok += r.done ? 1 : 0; } res[k] = Math.round(ok * 2.5); }
+  if (res.course + res.trap > L.bestScore) { L.bestScore = res.course + res.trap; L.best = liveCopy(L.W); L.bestEp = L.episodes; res.best = true; }
   return res;
 }
+const LR_LINES = [['S', 'course', '#3182f6', []], ['S', 'trap', '#e8590c', []], ['N', 'course', '#3182f6', [5, 4]], ['N', 'trap', '#e8590c', [5, 4]]];
 function lrDraw() {
   const c = $('lrc'), cw = c.clientWidth || 800, ch = 260, dpr = devicePixelRatio || 1;
   c.width = cw * dpr; c.height = ch * dpr; const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
-  const L = 40, Rt = 16, T = 12, B = 30, W = cw - L - Rt, H = ch - T - B;
+  const L = 40, Rt = 70, T = 12, B = 30, W = cw - L - Rt, H = ch - T - B;
   const xmax = Math.max(200, lrHist.length ? lrHist[lrHist.length - 1].ep : 0);
   const X = e => L + W * e / xmax, Y = v => T + H * (1 - v / 100);
   g.font = '12px Pretendard, system-ui'; g.fillStyle = '#8b95a1'; g.strokeStyle = '#eef0f3'; g.lineWidth = 1;
@@ -489,39 +493,38 @@ function lrDraw() {
   g.textAlign = 'center';
   const stepX = xmax <= 200 ? 50 : xmax <= 500 ? 100 : 200;
   for (let e = 0; e <= xmax; e += stepX) g.fillText(e + '판', X(e), ch - 10);
-  for (const [k, col] of [['course', '#3182f6'], ['trap', '#e8590c']]) {
-    if (!lrHist.length) continue;
-    const ma = lrHist.map((h, i) => { const w = lrHist.slice(Math.max(0, i - 4), i + 1); return w.reduce((s, x) => s + x[k], 0) / w.length; });
-    g.globalAlpha = 0.35; g.fillStyle = col; for (const h of lrHist) { g.beginPath(); g.arc(X(h.ep), Y(h[k]), 3, 0, 7); g.fill(); } g.globalAlpha = 1;
-    g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath();
-    lrHist.forEach((h, i) => { i ? g.lineTo(X(h.ep), Y(ma[i])) : g.moveTo(X(h.ep), Y(ma[i])); }); g.stroke();
-    const i = lrHist.length - 1; g.fillStyle = '#191f28'; g.textAlign = 'left'; g.font = '600 12px Pretendard, system-ui';
-    g.fillText(Math.round(ma[i]) + '%', Math.min(X(lrHist[i].ep) + 6, cw - 34), Y(ma[i]) + (k === 'trap' ? 14 : -6));
+  if (!lrHist.length) return;
+  for (const [key, k, col, dash] of LR_LINES) {
+    const v = h => h[key][k];
+    const ma = lrHist.map((h, i) => { const w = lrHist.slice(Math.max(0, i - 4), i + 1); return w.reduce((s, x) => s + v(x), 0) / w.length; });
+    g.globalAlpha = 0.25; g.fillStyle = col; for (const h of lrHist) { g.beginPath(); g.arc(X(h.ep), Y(v(h)), 2.5, 0, 7); g.fill(); } g.globalAlpha = 1;
+    g.strokeStyle = col; g.lineWidth = dash.length ? 2 : 2.5; g.setLineDash(dash); g.beginPath();
+    lrHist.forEach((h, i) => { i ? g.lineTo(X(h.ep), Y(ma[i])) : g.moveTo(X(h.ep), Y(ma[i])); }); g.stroke(); g.setLineDash([]);
+    const i = lrHist.length - 1; g.fillStyle = '#4e5968'; g.textAlign = 'left'; g.font = '600 11px Pretendard, system-ui';
+    g.fillText(`${Math.round(ma[i])}% ${key === 'N' ? '없이' : ''}`, X(lrHist[i].ep) + 6, Y(ma[i]) + 4);
   }
 }
 function lrInfo() {
-  const h = lrHist[lrHist.length - 1];
-  const b = lrHist.find(x => x.best && x.ep === LIVE.bestEp);
-  $('lrInfo').textContent = LIVE.episodes ? `· ${LIVE.episodes}판 학습, 연결 수정 ${LIVE.updates}회` + (b ? ` · 최고 성적 ${LIVE.bestEp}판째 (복도 ${b.course}%, ㄷ자 ${b.trap}%)` : '') : '학습 전 · 동작을 무작위로 고름';
+  const S = LIVES.S, N = LIVES.N, f = (L, key) => { const b = lrHist.find(x => x[key].best && x.ep === L.bestEp); return b ? `복도 ${b[key].course}%·ㄷ자 ${b[key].trap}%` : '–'; };
+  $('lrInfo').textContent = S.episodes ? `· ${S.episodes}판 학습 · 최고 성적: 커넥톰 ${f(S, 'S')} / 커넥톰 없이 ${f(N, 'N')}` : '학습 전 · 동작을 무작위로 고름';
 }
 $('lrRun').onclick = async () => {
   if (lrRunning) { lrRunning = false; return; }
   lrRunning = true; $('lrRun').textContent = '멈춤';
-  if (!lrHist.length) lrHist.push({ ep: 0, ...lrEval() });
+  if (!lrHist.length) lrHist.push({ ep: 0, S: lrEval('S'), N: lrEval('N') });
   const o = opt(15);
   for (let k = 0; k < 10 && lrRunning; k++) {            // 한 번 누르면 200판 (20판 × 10)
     for (let i = 0; i < 20; i++) {
-      const ep = LIVE.episodes, env = lrEnv === 'both' ? (ep % 2 ? 'trap' : 'course') : lrEnv;
-      const r = newRobot(env, 100 + ep, 'S', o, { train: true }); while (r.tick()) {}
-      LIVE.episodes++;
+      const ep = LIVES.S.episodes, env = lrEnv === 'both' ? (ep % 2 ? 'trap' : 'course') : lrEnv;
+      for (const key of ['S', 'N']) { const r = newRobot(env, 100 + ep, key, o, { train: true }); while (r.tick()) {} LIVES[key].episodes++; }
     }
-    lrHist.push({ ep: LIVE.episodes, ...lrEval() }); lrDraw(); lrInfo();
+    lrHist.push({ ep: LIVES.S.episodes, S: lrEval('S'), N: lrEval('N') }); lrDraw(); lrInfo();
     await new Promise(res => setTimeout(res, 0));
   }
   lrRunning = false; $('lrRun').textContent = '이어서 학습';
-  if (modeKey() === 'S') reset();
+  if (modeKey() === 'S' || modeKey() === 'N') reset();
 };
-$('lrReset').onclick = () => { lrRunning = false; liveZero(); lrHist = []; lrDraw(); lrInfo(); $('lrRun').textContent = '학습 시작'; if (modeKey() === 'S') reset(); };
+$('lrReset').onclick = () => { lrRunning = false; liveZero(); lrHist = []; lrDraw(); lrInfo(); $('lrRun').textContent = '학습 시작'; if (modeKey() === 'S' || modeKey() === 'N') reset(); };
 window.addEventListener('resize', lrDraw);
 
 // ---- 시작 ----
