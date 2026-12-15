@@ -72,6 +72,7 @@
         <h2>자동차 <span class="muted" id="carInfo">연결 안 됨</span></h2>
         <div class="big" id="carPos" style="font-size:20px">—</div>
         <div class="muted" id="carSub" style="margin:4px 0 14px">자동차 전원을 켜면 여기에 표시</div>
+        <div id="carScreen" style="display:none;background:#f2f4f6;border-radius:12px;padding:10px 12px;margin:-4px 0 14px;font-size:14px;line-height:1.6;color:#4e5968"></div>
         <div class="row" style="gap:6px;align-items:center;margin-bottom:8px">
           <label for="carHead">자동차 방향</label>
           <select id="carHead">
@@ -354,7 +355,8 @@ function showLayout(r) {
 function render() { updateIds(); draw(); renderSide(); renderCar(); }
 
 // ---- 자동차 A ----
-const STATE_KO = { IDLE: '기다리는 중', SELECT: '목적지 고르는 중', ROUTING: '길 찾는 중', DRIVING: '이동 중' };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const STATE_KO = { IDLE: '기다리는 중', SELECT: '목적지 고르는 중', FACING: '차 방향 입력 대기', ROUTING: '길 찾는 중', DRIVING: '이동 중' };
 function renderCar() {
   const g = $('carGo');
   const goIds = IDS.filter(id => room.stations && room.stations[id]);
@@ -365,7 +367,10 @@ function renderCar() {
   }
   if (!car) { $('carInfo').textContent = '연결 안 됨'; $('carPos').textContent = '—'; $('carSub').textContent = '자동차 전원을 켜면 여기에 표시'; return; }
   const n = car.roomPos?.n || 0;
-  $('carInfo').textContent = `${car.mode === 'room' ? '실험 공간' : '신공학관'} · ${STATE_KO[car.state] || car.state || ''}`;
+  $('carInfo').textContent = `${car.mode === 'room' ? '실험 공간' : '신공학관'} · ${STATE_KO[car.keyState || car.state] || car.state || ''}`;
+  const scr = (car.screen || []).filter(Boolean);
+  $('carScreen').style.display = scr.length ? '' : 'none';
+  $('carScreen').innerHTML = scr.length ? `<b>${esc(scr[0] || '')}</b>${scr[1] ? '<br>' + esc(scr[1]) : ''}` : '';
   $('carPos').textContent = car.roomPos ? `(${car.roomPos.x.toFixed(1)}, ${car.roomPos.y.toFixed(1)}) m` : '위치를 찾는 중';
   $('carSub').textContent = car.roomPos
     ? `스테이션 ${n}개 연결됨${n < 3 ? ' · 3개 이상이면 더 정확' : ''}${car.dest && car.mode === 'room' ? ' · ' + lab(car.dest) + '(으)로 가는 중' : ''}${car.route?.route && car.mode === 'room' ? ' · ' + car.route.route : ''}`

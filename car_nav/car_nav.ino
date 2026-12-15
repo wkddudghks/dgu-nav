@@ -8,7 +8,7 @@
  *  2) 키패드로 목적지 선택 → '#' → 차가 바라보는 방향 입력(2 위 / 8 아래 / 4 왼쪽 / 6 오른쪽, 지도 기준)
  *  3) 서버(/car/route)에 "지금 신호 + 방향 + 목적지"를 보내면 서버가 지도 최단 경로를 계산해
  *     우노 명령(예: L540,F2910)으로 돌려줌 → 우노에 ROUTE 로 보내 출발
- *  4) 주행 중 LCD에 단계·장애물 표시, '*' = 멈춤. 도착하면 마지막 방향을 기억해 다음 출발 때 그대로 씀
+ *  4) 주행 중 단계·장애물을 웹 '자동차' 화면에 표시(LCD 없음), '*' = 멈춤. 도착하면 마지막 방향을 기억해 다음 출발 때 그대로 씀
  *  5) 3초마다 위치를 서버(/car)에 보내서 웹 지도에 차(A)가 보임, 주행 결과는 /carlog 에 기록
  *  6) 차도 비콘을 쏨 (iBeacon Major 123 / Minor 123 = 폰 비콘 앱과 같은 값)
  *     → 벽 스테이션들이 차를 "폰"처럼 재서, 지도·네모방의 '현재 위치'가 곧 차 위치가 됨
@@ -21,15 +21,12 @@
  *
  * 배선 (car_brain 과 같음)
  *  키패드 R1~R4 → 32 33 25 26 / C1~C4 → 27 14 4 23
- *  LCD    SDA → 21, SCL → 22, VCC → 5V, GND → G (주소 0x27, 안 나오면 0x3F)
  *  우노   ESP32 17(TX2) → 우노 D4 / 우노 D5 → 10kΩ → ESP32 16(RX2) → 10kΩ×2 → G / G ↔ 우노 G
  *
  * 보드: ESP32 Dev Module, Partition Scheme "Huge APP (3MB No OTA)" (BLE + Wi-Fi)
- * 라이브러리: Keypad (Mark Stanley), LiquidCrystal I2C (Frank de Brabander)
+ * 라이브러리: Keypad (Mark Stanley)  — LCD는 뺐음 (화면 글자는 서버로 보내 웹 '자동차' 화면에 표시)
  */
 #include <Keypad.h>
-#include <Wire.h>
-#include <LiquidCrystal_I2C.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
@@ -63,8 +60,6 @@ const bool CAR_SCAN = true;
 const bool USE_SCANNER = true;
 const int  SCANNER_RX = 19;              // ESP32① GPIO17(TX) → 이 보드 GPIO19
 const bool BROWNOUT_OFF = false;
-// LCD를 뗐으면 false (LCD 없이 I2C로 계속 쓰면 멈추거나 재부팅될 수 있음)
-const bool USE_LCD = false;
 // 켜질 때 모드: true = 네모방(목적지 = 스테이션 S1~S13), false = 신공학관 6층(목적지 = 연구실). 대기 중 '*'로 바꿈
 const bool START_IN_ROOM = true;
 // =====================
@@ -107,7 +102,6 @@ char keys[ROWS][COLS] = {{'1','2','3','A'}, {'4','5','6','B'}, {'7','8','9','C'}
 byte rowPins[ROWS] = {32, 33, 25, 26};
 byte colPins[COLS] = {27, 14, 4, 23};
 Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
-LiquidCrystal_I2C lcd(0x27, 16, 2);
 
 // ===== 비콘 신호 =====
 volatile long scanSum[MAX_ST + 1];
@@ -204,17 +198,20 @@ bool faceStart = true;                                   // 도착하면 출발 
 unsigned long msgUntil = 0, lastReport = 0;
 String fromUno = "", fromUsb = "";
 
+// 화면 글자 (예전 LCD 두 줄) → 서버로 보내 웹 '자동차' 화면에 표시. 바뀌면 곧 보고
+String scr[2] = {"", ""};
+unsigned long reportAt = 0;
 void lcdLine(int row, String t) {
-  if (!USE_LCD) return;
-  if (t.length() > 16) t = t.substring(0, 16);
-  while (t.length() < 16) t += ' ';
-  lcd.setCursor(0, row); lcd.print(t);
+  if (scr[row] == t) return;
+  scr[row] = t; Serial.println("[화면] " + scr[0] + " / " + scr[1]);
+  if (!reportAt) reportAt = millis() + 400;
 }
+String jsonEsc(String t) { t.replace("\\", "\\\\"); t.replace("\"", "\\\""); return t; }
 const char* stateName() { return state == ST_DRIVING ? "DRIVING" : state == ST_IDLE ? "IDLE" : "SELECT"; }
 void showIdle() {
   int s = nearestStation();
-  lcdLine(0, "Where to go?");
-  lcdLine(1, s ? String("Near S") + s + " " + (int)lround(rssiAvg[s]) + "dBm" : String("No station sig"));
+  scr[0] = "목적지 선택 대기";                                  // 대기 화면은 바로 보고하지 않음 (5초 보고 때 같이)
+  scr[1] = s ? String("가장 가까운 스테이션 S") + s : String("스테이션 신호 없음");
 }
 void sendToUno(const String& line) { Serial2.println(line); Serial.println("[→우노] " + line); }
 int findDest(char k) { for (int i = 0; i < N_DEST; i++) if (DESTS[i].key == k) return i; return -1; }
@@ -224,7 +221,7 @@ String destLabel() { return roomMode ? String("스테이션 S") + selRoom : Stri
 void clearDest() { selected = -1; selRoom = 0; }
 void showMode() {
   Serial.println(roomMode ? "[모드] 네모방: 1~4 = S1~S4" : "[모드] 신공학관 6층: 키패드 = 연구실 목적지");
-  lcdLine(0, roomMode ? "Mode: ROOM" : "Mode: 6F MAP"); lcdLine(1, "*: change mode");
+  lcdLine(0, roomMode ? "실험 공간 모드 (1~4 = S1~S4)" : "신공학관 모드"); lcdLine(1, "* = 모드 전환");
   msgUntil = millis() + 1500;
 }
 
@@ -289,7 +286,8 @@ void reportPos() {
                          : (selected >= 0 ? String("\"6F_") + DESTS[selected].node + "\"" : String("null"));
   String body = String("{\"id\":\"") + CAR_ID + "\",\"beacon\":" + (CAR_BEACON ? "true" : "false") + ",\"rssi\":" + rssiJson() + ",\"heading\":" +
                 (heading ? String("\"") + heading + "\"" : String("null")) + ",\"state\":\"" + stateName() + "\",\"dest\":" + dest +
-                ",\"mode\":\"" + (roomMode ? "room" : "map") + "\",\"avoid\":\"" + avoidMode + "\",\"brainVer\":" + brainVer;
+                ",\"mode\":\"" + (roomMode ? "room" : "map") + "\",\"avoid\":\"" + avoidMode + "\",\"brainVer\":" + brainVer +
+                ",\"keyState\":\"" + (state == ST_FACING ? "FACING" : stateName()) + "\",\"screen\":[\"" + jsonEsc(scr[0]) + "\",\"" + jsonEsc(scr[1]) + "\"]";
   int sentTraces = nTrace;
   if (sentTraces) body += ",\"brainTrace\":" + tracesJson();
   body += "}";
@@ -315,7 +313,7 @@ void reportPos() {
 // ===== 출발 =====
 void startTrip(char dir) {
   int s = nearestStation();   // 0이면 CAR_BEACON일 때만 서버가 스테이션들이 잰 차 비콘 위치로 대신함
-  lcdLine(0, "Routing..."); lcdLine(1, (s ? String("from S") + s : String("from server")) + " face " + dir);
+  lcdLine(0, "경로 찾는 중"); lcdLine(1, (s ? String("S") + s + " 근처" : String("위치 확인 중")) + ", 차 방향 " + dir);
   String to = roomMode ? String(selRoom) : String(DESTS[selected].node);
   String body = String("{\"id\":\"") + CAR_ID + "\",\"beacon\":" + (CAR_BEACON ? "true" : "false") + ",\"rssi\":" + rssiJson() + ",\"heading\":\"" + dir +
                 "\",\"to\":\"" + to + "\",\"mode\":\"" + (roomMode ? "room" : "map") + "\"}";
@@ -324,14 +322,14 @@ void startTrip(char dir) {
   Serial.printf("[경로 요청] HTTP %d %s\n", code, resp.c_str());
   String route = jsonStr(resp, "route");
   if (code == 200 && !route.length()) {                      // 이미 목적지 앞
-    Serial.println("이미 목적지 앞이에요"); lcdLine(0, "Already here"); lcdLine(1, destName());
+    Serial.println("이미 목적지 앞이에요"); lcdLine(0, "이미 목적지 앞"); lcdLine(1, destName());
     heading = dir; state = ST_IDLE; clearDest(); msgUntil = millis() + 3000; return;
   }
   String warn = jsonStr(resp, "warn");
   if (warn.length()) Serial.println("[주의] " + warn);
   if (code != 200 || !route.length()) {
     String err = jsonStr(resp, "error");
-    lcdLine(0, "Route fail " + String(code)); lcdLine(1, code == 409 ? "No station sig" : "Press # retry");
+    lcdLine(0, "경로 찾기 실패 (" + String(code) + ")"); lcdLine(1, code == 409 ? "스테이션 신호 없음" : "# = 다시 시도");
     state = ST_SELECTED; return;
   }
   heading = dir; curRoute = route; state = ST_DRIVING; trialNo++;
@@ -343,8 +341,8 @@ void startTrip(char dir) {
   sendToUno(paramLine());                                    // 장애물 대응 세부 값 (우노가 껐다 켜졌어도 다시 맞춤)
   delay(50);
   sendToUno("ROUTE " + route);
-  lcdLine(0, String("Go: ") + destName());
-  lcdLine(1, String((int)lround(jsonNum(resp, "meters"))) + "m  *:Stop");
+  lcdLine(0, destName() + "(으)로 출발");
+  lcdLine(1, String((int)lround(jsonNum(resp, "meters"))) + "m · * = 멈춤");
   Serial.printf("시행 %d 출발: %s 근처 → %s, 경로 %s (%.1fm)\n", trialNo, jsonStr(resp, "near").c_str(), destLabel().c_str(), route.c_str(), jsonNum(resp, "meters"));
 }
 
@@ -352,7 +350,7 @@ void startTrip(char dir) {
 //  대기: 목적지 키 → '#' → 방향(2 위 / 8 아래 / 4 왼쪽 / 6 오른쪽) 또는 '#' = 지난번 방향 그대로
 void handleKey(char k) {
   if (k == '*') {
-    if (state == ST_DRIVING) { sendToUno("STOP"); state = ST_IDLE; heading = 0; lcdLine(0, "Stopped"); lcdLine(1, "Set facing again"); msgUntil = millis() + 1500; return; }
+    if (state == ST_DRIVING) { sendToUno("STOP"); state = ST_IDLE; heading = 0; lcdLine(0, "멈춤"); lcdLine(1, "다음 출발 때 차 방향 다시 입력"); msgUntil = millis() + 1500; return; }
     if (state == ST_IDLE) { roomMode = !roomMode; clearDest(); showMode(); return; }   // 대기 중 '*' = 모드 바꾸기
     state = ST_IDLE; clearDest(); showIdle(); return;
   }
@@ -363,26 +361,26 @@ void handleKey(char k) {
     return;
   }
   if (k == '#') {
-    if (!hasDest()) { lcdLine(1, "Pick a place 1st"); return; }
+    if (!hasDest()) { lcdLine(1, "목적지 먼저 선택"); return; }
     state = ST_FACING;
     Serial.println("차가 보는 쪽: 2 위 / 8 아래 / 4 왼쪽 / 6 오른쪽" + String(heading ? String(" / # = 지난 방향 ") + heading : String("")));
-    lcdLine(0, "Car faces? 2^8v");
-    lcdLine(1, heading ? String("4< 6>  #=same ") + heading : String("4< 6>  (map)"));
+    lcdLine(0, "차 방향 입력 대기");
+    lcdLine(1, String("2 위 · 8 아래 · 4 왼쪽 · 6 오른쪽") + (heading ? String(" · # = 지난 방향 ") + heading : String("")));
     return;
   }
   if (roomMode) {
     int n = roomStationOf(k);
     if (!n) return;
     selRoom = n; selected = -1; state = ST_SELECTED;
-    lcdLine(0, String("Go to S") + n); lcdLine(1, "#:Next  *:Back");
+    lcdLine(0, String("S") + n + " 선택"); lcdLine(1, "# = 다음 · * = 취소");
     Serial.printf("선택: [%c] 스테이션 S%d  → '#' 누르고 차 방향(2 위 / 8 아래 / 4 왼쪽 / 6 오른쪽, #=지난 방향)\n", k, n);
     return;
   }
   int i = findDest(k);
   if (i < 0) return;
   selected = i; state = ST_SELECTED;
-  lcdLine(0, DESTS[i].name);
-  lcdLine(1, "#:Next  *:Back");
+  lcdLine(0, String(DESTS[i].label) + " 선택");
+  lcdLine(1, "# = 다음 · * = 취소");
   Serial.printf("선택: [%c] %s  → '#' 누르고 차 방향(2/8/4/6)\n", k, DESTS[i].label);
 }
 
@@ -547,11 +545,11 @@ void handleUno(String m) {
   if (m.startsWith("NOSE")) { handleNose(m); return; }
   if (m.startsWith("DONE")) { handleDone(m); return; }
   if (state != ST_DRIVING) return;
-  if (m.startsWith("STEP")) lcdLine(1, "Step " + m.substring(5) + " *:Stop");
-  else if (m == "BLOCKED") lcdLine(1, "Obstacle...");
-  else if (m == "CLEAR") lcdLine(1, "Follow me! *Stop");
-  else if (m == "ARRIVED") { state = ST_IDLE; Serial.println("도착: " + destLabel()); lcdLine(0, String("Arrived ") + destName()); lcdLine(1, "Pick next place"); msgUntil = millis() + 4000; clearDest(); }
-  else if (m == "LOST" || m == "STOPPED") { state = ST_IDLE; heading = 0; lcdLine(0, m == "LOST" ? "Route failed" : "Stopped"); lcdLine(1, "Set facing again"); msgUntil = millis() + 3000; }
+  if (m.startsWith("STEP")) lcdLine(1, "경로 " + m.substring(5) + "단계 · * = 멈춤");
+  else if (m == "BLOCKED") lcdLine(1, "장애물 대응 중");
+  else if (m == "CLEAR") lcdLine(1, "이동 중 · * = 멈춤");
+  else if (m == "ARRIVED") { state = ST_IDLE; Serial.println("도착: " + destLabel()); lcdLine(0, destName() + " 도착"); lcdLine(1, "다음 목적지 선택"); msgUntil = millis() + 4000; clearDest(); }
+  else if (m == "LOST" || m == "STOPPED") { state = ST_IDLE; heading = 0; lcdLine(0, m == "LOST" ? "경로 이탈" : "멈춤"); lcdLine(1, "다음 출발 때 차 방향 다시 입력"); msgUntil = millis() + 3000; }
 }
 
 // ===== USB 시리얼 (시험용) =====
@@ -612,9 +610,8 @@ void setup() {
   delay(300);
   Serial2.begin(9600, SERIAL_8N1, 16, 17);   // RX2=16, TX2=17
   Serial.println("\n[부팅 1] 시리얼 OK");
-  if (USE_LCD) { Wire.begin(21, 22); lcd.init(); lcd.backlight(); }
-  Serial.println("[부팅 2] LCD 단계 통과");
-  lcdLine(0, "DGU Guide Robot"); lcdLine(1, CAR_ID);
+  Serial.println("[부팅 2] LCD 없음 (화면 글자는 웹으로)");
+  lcdLine(0, "켜는 중"); lcdLine(1, CAR_ID);
   // 전원 아끼기: 와이파이 송신 세기를 낮추고(복도·핫스팟이면 충분), 와이파이 → BLE 순서로 시간 차를 두고 켬
   if (strlen(WIFI_SSID)) {
     WiFi.mode(WIFI_STA);
@@ -711,7 +708,8 @@ void loop() {
   // 장애물 대응 중(마지막 NOSE 후 2.5초 안)에는 보고를 미룸: 보고(HTTPS)가 길어지면 우노가 ACT를 기다리다 시간 초과됨
   //  (단, 15초 넘게 못 보냈으면 그냥 보냄)
   bool inEpisode = millis() - lastNoseAt < 2500;
-  if (millis() - lastReport > (inEpisode ? 15000UL : REPORT_MS) && state != ST_FACING) { lastReport = millis(); reportPos(); }
+  if (reportAt && millis() > reportAt && state != ST_DRIVING) { reportAt = 0; lastReport = millis(); reportPos(); }   // 키패드로 화면이 바뀜 → 웹에 바로 표시
+  if (millis() - lastReport > (inEpisode ? 15000UL : REPORT_MS) && state != ST_FACING) { lastReport = millis(); reportAt = 0; reportPos(); }
   // 와이파이가 끊겼거나 켤 때 핫스팟이 없었으면 15초마다 다시 연결 시도
   static unsigned long lastWifiTry = 0;
   if (strlen(WIFI_SSID) && WiFi.status() != WL_CONNECTED && millis() - lastWifiTry > 15000) {

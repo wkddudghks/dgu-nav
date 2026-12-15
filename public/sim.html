@@ -135,7 +135,8 @@
 const RES = 0.02, V = 0.15, OMEGA = Math.PI / 2, DT = 0.05, R_ROBOT = 0.08, TRIG = 30;
 const STUCK_N = 3, STUCK_GAP = 0.3, THRESHOLD = 30, TICKS = 3;
 const SAFE_CM = 12, HYB_STUCK = 4;                  // 규칙+커넥톰: 너무 가까우면 먼저 후진, 4초 못 움직이면 규칙으로 탈출
-const WORM_MS = { turn: 0.8, move: 0.5, hold: 0.5 }; // 커넥톰(원본 GoPiGo) 동작 시간
+const TURN90 = 1.0;   // 회전 90° ÷ 90°/s = 1.0초 (모든 모드 회전 = 90°)
+const WORM_MS = { turn: TURN90, move: 0.5, hold: 0.5 }; // 커넥톰(원본 GoPiGo) 동작 시간
 const MODES = [
   { key: 'R', name: '규칙', color: '#339af0' },
   { key: 'W', name: '커넥톰만', color: '#f06595' },
@@ -161,7 +162,8 @@ function Rng(seed) {
     gauss: (m, sd) => { const u = 1 - next(), v = next(); return m + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); },
     choice: arr => arr[Math.floor(next() * arr.length)] };
 }
-const parse = s => s.split(',').map(p => [{ F: 'fwd', B: 'back', L: 'left', R: 'right', H: 'stop' }[p[0]], +p.slice(1) / 1000]);
+// 회전(L·R)은 차와 같이 모든 모드에서 90° (적힌 ms는 무시) — 우노 wormStep()이 자이로 turn90()으로 돔
+const parse = s => s.split(',').map(p => { const k = { F: 'fwd', B: 'back', L: 'left', R: 'right', H: 'stop' }[p[0]]; return [k, k === 'left' || k === 'right' ? TURN90 : +p.slice(1) / 1000]; });
 
 // ---- 환경: opt = { depth (m), head (도), jitter (도) } ----
 function makeWorld(kind, rnd, opt) {
@@ -238,8 +240,8 @@ function wormDecide(L, R) {
 }
 const STEP_KO = { fwd: '전진', back: '후진', left: '왼쪽 회전', right: '오른쪽 회전', stop: '멈춤' };
 const stepsKo = st => st.map(([k, d]) => `${STEP_KO[k]} ${d.toFixed(1)}초`).join(' → ');
-// 규칙: 앞 초음파 하나만 사용 → 왼쪽·오른쪽을 모르니 항상 물러나 오른쪽으로 비켜 감 (차 car_nav의 ACT B300,R600,F400과 같음)
-const RULE_STEPS = [['back', 0.3], ['right', 0.6], ['fwd', 0.4]];
+// 규칙: 앞 초음파 하나만 사용 → 왼쪽·오른쪽을 모르니 항상 물러나 오른쪽으로 비켜 감 (차 car_uno ruleAvoid와 같음)
+const RULE_STEPS = [['back', 0.3], ['right', TURN90], ['fwd', 0.4], ['left', TURN90]];   // 오른쪽 90° → 전진 → 원래 방향으로 복귀 (우노 ruleAvoid의 turnTo)
 const RULE_A = 1;   // 학습 동작 번호로는 '물러나 오른쪽'
 
 // ---- 방식: react(rb, f, l, r, stuck) → { steps, info } ----
@@ -408,7 +410,7 @@ function side() {
   if (!d) { $('dec').textContent = '장애물을 만나면 표시'; return; }
   let h = `<b>${d.t.toFixed(1)}초</b> · 앞 ${d.f.toFixed(0)}cm` + (d.kind === 'rule' || d.kind === 'hybEsc' && !d.pre ? '' : `, 왼쪽 ${d.l.toFixed(0)}cm, 오른쪽 ${d.r.toFixed(0)}cm`) + '<br>';
   if (d.stuck) h += '<span class="pill warn">반복 갇힘</span> ';
-  if (d.kind === 'rule') h += '규칙: 앞 초음파만 사용 → 물러나 오른쪽으로 비켜 감<br>';
+  if (d.kind === 'rule') h += '규칙: 앞 초음파만 사용 → 물러나 오른쪽 90° → 전진 → 원래 방향<br>';
   if (d.pre) h += `앞 ${SAFE_CM}cm 안쪽 → 먼저 후진<br>`;
   if (d.kind === 'hybEsc') h += `${HYB_STUCK}초 동안 못 움직임 → 규칙으로 탈출 (물러나 오른쪽)<br>`;
   if (d.kind === 'worm') h += `코 뉴런 전체 자극 → 발화 ${d.fired}개 · 근육 합 왼쪽 ${d.L}, 오른쪽 ${d.R}<br>`;

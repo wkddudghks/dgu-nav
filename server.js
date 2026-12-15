@@ -413,7 +413,8 @@ function carUpdate(b) {
           state: b.state || car?.state || null, dest: 'dest' in b ? b.dest : (car?.dest ?? null), at: Date.now(),
           near: near ? near.sid : null, node: near ? map.stations[near.sid] : null,
           mode: b.mode || car?.mode || 'map', roomPos: carRoomPosOrFixed(b.rssi),
-          avoid: b.avoid || car?.avoid || null, brainVer: Number.isInteger(b.brainVer) ? b.brainVer : (car?.brainVer ?? null) };
+          avoid: b.avoid || car?.avoid || null, brainVer: Number.isInteger(b.brainVer) ? b.brainVer : (car?.brainVer ?? null),
+          screen: Array.isArray(b.screen) ? b.screen.slice(0, 2).map(t => String(t).slice(0, 60)) : (car?.screen || null), keyState: b.keyState || car?.keyState || null };
   // 키패드로 실험 공간 목적지를 고르면 바로 배치 고정, 주행 뒤 대기로 돌아오면 풀림
   if (car.mode === 'room' && /^STATION_\d\d$/.test(car.dest || '') && ['SELECT', 'FACING', 'ROUTING', 'DRIVING'].includes(car.state)) lockLayout(car.dest, '키패드');
   if (layoutLock) {
