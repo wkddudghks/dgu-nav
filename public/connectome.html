@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>커넥톰이란?</title>
+<style>
+  :root { --bg:#f2f4f6; --panel:#fff; --line:#e5e8eb; --text:#191f28; --sub:#4e5968; --muted:#8b95a1;
+          --blue:#3182f6; --R:#339af0; --W:#f06595; --H:#9775fa; --L:#e8590c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: Pretendard, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; padding:20px 16px 48px; }
+  .wrap { max-width:1000px; margin:0 auto; display:grid; gap:16px; }
+  h1 { font-size:26px; font-weight:800; margin:4px 0 0; letter-spacing:-0.02em; }
+  section { background:var(--panel); border-radius:20px; padding:24px; }
+  .num { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:50%; background:#e8f3ff; color:var(--blue); font-weight:800; font-size:15px; margin-right:10px; }
+  h2 { font-size:20px; font-weight:700; margin:0 0 16px; display:flex; align-items:center; letter-spacing:-0.01em; }
+  ul.pts { margin:0; padding:0; list-style:none; display:grid; gap:10px; }
+  ul.pts li { position:relative; padding-left:16px; font-size:16px; line-height:1.6; color:var(--sub); }
+  ul.pts li::before { content:''; position:absolute; left:0; top:11px; width:6px; height:6px; border-radius:50%; background:#b0b8c1; }
+  ul.pts b { color:var(--text); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin:18px 0 4px; }
+  .stat { background:#f9fafb; border-radius:16px; padding:16px; }
+  .stat .k { font-size:13px; color:var(--muted); }
+  .stat .v { font-size:28px; font-weight:800; letter-spacing:-0.02em; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .stat .v small { font-size:15px; font-weight:600; color:var(--muted); margin-left:2px; }
+  .stat .d { font-size:13px; color:var(--sub); margin-top:4px; }
+  .flow { display:flex; align-items:stretch; gap:8px; flex-wrap:wrap; margin:4px 0 18px; }
+  .flow .box { flex:1 1 140px; background:#f9fafb; border-radius:14px; padding:14px; text-align:center; }
+  .flow .box.hl { background:#fff0f6; box-shadow:inset 0 0 0 2px var(--W); }
+  .flow .box b { display:block; font-size:15px; }
+  .flow .box span { display:block; font-size:13px; color:var(--muted); margin-top:4px; }
+  .flow .arr { align-self:center; color:#b0b8c1; font-size:18px; }
+  .modes { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-top:6px; }
+  .mode { background:#f9fafb; border-radius:14px; padding:14px 16px; border-top:4px solid var(--c); }
+  .mode b { font-size:15px; }
+  .mode p { margin:6px 0 0; font-size:14px; line-height:1.55; color:var(--sub); }
+  .tag { display:inline-block; font-size:12px; font-weight:700; color:var(--c); margin-right:6px; }
+  .foot { font-size:13px; color:var(--muted); margin-top:14px; }
+  @media (max-width:560px) { .flow .arr { transform:rotate(90deg); flex-basis:100%; text-align:center; } h1 { font-size:22px; } }
+</style>
+</head>
+<body>
+<script src="/nav.js"></script>
+<div class="wrap">
+  <h1>커넥톰이란?</h1>
+
+  <section>
+    <h2><span class="num">1</span>커넥톰에 대해</h2>
+    <ul class="pts">
+      <li><b>한 생물의 신경계 전체 연결 지도.</b> 어떤 뉴런이 어떤 뉴런과, 어떤 근육과 이어져 있는지 정리한 배선도</li>
+      <li>예쁜꼬마선충은 뉴런 <b>302개</b>의 연결이 모두 밝혀진 생물 (White 외, 1986)</li>
+      <li>초파리 커넥톰은 뉴런 약 <b>14만 개</b> 규모로 2024년에 완성</li>
+    </ul>
+    <div class="stats">
+      <div class="stat"><div class="k">예쁜꼬마선충 뉴런</div><div class="v">302<small>개</small></div><div class="d">근육 포함 노드 397개</div></div>
+      <div class="stat"><div class="k">연결</div><div class="v">3,733<small>개</small></div><div class="d">뉴런 사이 가중치 연결</div></div>
+      <div class="stat"><div class="k">초파리 뉴런</div><div class="v">약 14<small>만 개</small></div><div class="d">작은 보드에서는 구동 불가</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span>커넥톰을 적용한 이유</h2>
+    <ul class="pts">
+      <li>시험 주행 중 로봇이 <b>ㄷ자 벽에 갇혀</b> 후진과 회전만 반복하는 문제 발생</li>
+      <li>사람이 정한 규칙만으로는 <b>예상하지 못한 상황</b>에서 같은 동작을 되풀이하는 한계</li>
+      <li>기술보고서작성및발표 수업의 커넥톰 시뮬레이션 발표에서 아이디어를 얻음</li>
+      <li>선충 커넥톰은 연결표가 수십 KB라 <b>esp32 한 개에서 구동 가능</b> → 규칙 대신 쓸 수 있는 판단 방식으로 비교</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span>커넥톰을 적용한 방법</h2>
+    <div class="flow">
+      <div class="box"><b>초음파 센서</b><span>앞 30cm 안 장애물</span></div><div class="arr">→</div>
+      <div class="box"><b>코 감각뉴런 10개</b><span>ASH, FLP, OLQ, IL1 자극</span></div><div class="arr">→</div>
+      <div class="box hl"><b>선충 커넥톰</b><span>누적 값 30을 넘으면 발화</span></div><div class="arr">→</div>
+      <div class="box"><b>왼쪽, 오른쪽 근육 합</b><span>L과 R 비교</span></div><div class="arr">→</div>
+      <div class="box"><b>바퀴 동작</b><span>전진, 후진, 회전</span></div>
+    </div>
+    <ul class="pts">
+      <li>Busbice 외(2014)가 공개한 선충 커넥톰을 <b>esp32용 C++ 연결표(27.6KB)</b>로 변환해 탑재</li>
+      <li>우노가 장애물을 만나면 esp32에 거리 전달 → 커넥톰 계산 → <b>ACT 명령</b>으로 동작 회신</li>
+      <li>규칙 방식과 같은 차, 같은 센서에서 장애물 대응만 바꿔 비교</li>
+    </ul>
+    <div class="modes">
+      <div class="mode" style="--c:var(--R)"><span class="tag">R</span><b>규칙</b><p>후진 → 넓은 쪽으로 회전 → 전진. 비교 대상</p></div>
+      <div class="mode" style="--c:var(--W)"><span class="tag">W</span><b>커넥톰</b><p>선충 신경망이 그대로 동작 결정</p></div>
+      <div class="mode" style="--c:var(--H)"><span class="tag">H</span><b>병합</b><p>평소엔 커넥톰, 12cm 안이면 먼저 후진, 4초 갇히면 규칙으로 탈출</p></div>
+      <div class="mode" style="--c:var(--L)"><span class="tag">L</span><b>학습</b><p>초파리 버섯체 방식. 켜진 뉴런(약 14개)의 출력 연결만 보상으로 조정, 커넥톰 연결은 그대로</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span>적용해서 얻는 이점</h2>
+    <div class="stats">
+      <div class="stat"><div class="k">ㄷ자 탈출률</div><div class="v">15.3<small>%</small></div><div class="d">학습 모드, 규칙 3%의 약 5배</div></div>
+      <div class="stat"><div class="k">복도 충돌</div><div class="v">0.08<small>회</small></div><div class="d">커넥톰 단독 9.84회 → 규칙 수준</div></div>
+      <div class="stat"><div class="k">ㄷ자 막힌 시간</div><div class="v">14.1<small>초</small></div><div class="d">규칙 26.2초보다 짧음</div></div>
+    </div>
+    <ul class="pts" style="margin-top:14px">
+      <li>규칙이 갇히는 <b>막다른 곳에서 더 잘 빠져나옴</b> (20~100회 학습 시 탈출률 43~58%)</li>
+      <li>모든 가중치를 고치는 역전파와 달리 <b>출력 연결만 수정</b> → 판단당 덧셈 약 15회만 추가, 작은 보드에서 학습 가능</li>
+      <li>규칙은 평소 주행(복도 도착률 86%), 커넥톰은 예외 상황 → <b>서로 부족한 부분을 보완</b></li>
+    </ul>
+    <div class="foot">파이썬 시뮬레이션 방식별 100회 결과 (학습 모드는 개체 3개 평균)</div>
+  </section>
+</div>
+</body>
+</html>
