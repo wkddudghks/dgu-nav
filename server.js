@@ -436,6 +436,7 @@ const BRAIN_PRESETS = {
   W: { name: '커넥톰', desc: '선충 신경망 397개 뉴런이 코 자극으로 동작을 고름' },
   H: { name: '병합', desc: '커넥톰으로 움직이되, 너무 가까우면 물러나고 갇히면 규칙으로 탈출' },
   L: { name: '학습', desc: '커넥톰 + 시뮬레이션에서 배운 출력 연결 (현실에서 계속 학습 가능)' },
+  C: { name: '오류 수정', desc: '규칙을 모방한 커넥톰, 반복해서 갇히면 촉각 뉴런을 더해 탈출 동작 선택' },
 };
 // ver는 서버가 새로 켜질 때마다 다른 수에서 시작 (Render 재배포로 brain.json이 지워져도 차가 옛 번호와 헷갈리지 않게)
 let brainCfg = { ver: Math.floor(Date.now() / 1000) % 900000 + 1, avoid: 'R', learnOn: true, faceStart: true, at: Date.now(), ...Object.fromEntries(Object.entries(BRAIN_LIMITS).map(([k, v]) => [k, v[0]])) };
@@ -456,7 +457,7 @@ app.get('/brain/config', (req, res) => res.json(brainStatus()));
 let brainTraces = [];
 function takeBrainTraces(list) {
   if (!Array.isArray(list) || !list.length) return;
-  const at = Date.now(), MODES = ['W', 'H', 'L'];
+  const at = Date.now(), MODES = ['W', 'H', 'L', 'C'];
   const num = (v, lo, hi) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0; };
   const fresh = list.slice(-12).filter(t => t && MODES.includes(t.m)).map((t, i) => ({
     at: at - (list.length - 1 - i) * 10, m: t.m, f: num(t.f, 0, 999), l: num(t.l, 0, 999), r: num(t.r, 0, 999),
@@ -474,7 +475,7 @@ app.post('/brain/config', canWrite, (req, res) => {
   const next = { ...brainCfg };
   if (b.reset) Object.entries(BRAIN_LIMITS).forEach(([k, v]) => { next[k] = v[0]; });
   if ('avoid' in b) {
-    if (!['R', 'W', 'H', 'L'].includes(b.avoid)) return res.status(400).json({ error: '모드는 R, W, H, L 중 하나' });
+    if (!['R', 'W', 'H', 'L', 'C'].includes(b.avoid)) return res.status(400).json({ error: '모드는 R, W, H, L, C 중 하나' });
     next.avoid = b.avoid;
   }
   if ('learnOn' in b) next.learnOn = !!b.learnOn;

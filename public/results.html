@@ -57,7 +57,7 @@
 </div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
-const MODES = [["R", "규칙", "var(--rule)"], ["W", "선충 커넥톰", "var(--worm)"], ["H", "병합", "var(--hybrid)"]];
+const MODES = [["R", "규칙", "var(--rule)"], ["W", "선충 커넥톰", "var(--worm)"], ["H", "병합", "var(--hybrid)"], ["L", "학습", "#e8590c"], ["C", "오류 수정", "#12b886"]];
 let data = [];
 const $ = id => document.getElementById(id);
 const avg = (a, k) => a.length ? (a.reduce((s, r) => s + (+r[k] || 0), 0) / a.length) : null;

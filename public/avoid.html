@@ -6,7 +6,7 @@
 <title>장애물 대응 설정</title>
 <style>
   :root { --bg:#f2f4f6; --panel:#ffffff; --line:#e5e8eb; --axis:#b0b8c1; --text:#191f28; --muted:#8b95a1;
-          --R:#339af0; --W:#f06595; --H:#9775fa; --L:#e8590c; --ok:#51cf66; --warn:#f59f00; }
+          --R:#339af0; --W:#f06595; --H:#9775fa; --L:#e8590c; --C:#12b886; --ok:#51cf66; --warn:#f59f00; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; padding:16px; }
   .wrap { max-width:980px; margin:0 auto; display:grid; gap:14px; }
@@ -19,7 +19,7 @@
   .pill { padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:#f9fafb; white-space:nowrap; }
   .pill.ok { border-color:var(--ok); color:var(--ok); }
   .pill.warn { border-color:var(--warn); color:var(--warn); }
-  .modes { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+  .modes { display:grid; grid-template-columns: repeat(5, 1fr); gap:10px; }
   @media (max-width: 720px) { .modes { grid-template-columns: 1fr 1fr; } }
   .mode { text-align:left; background:#f9fafb; border:2px solid var(--line); border-radius:10px; padding:12px; color:var(--text); cursor:pointer; font:inherit; }
   .mode b { display:block; font-size:15px; margin-bottom:4px; }
@@ -135,7 +135,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const SPEED = 20, T90 = 0.9;          // 차 속도 cm/s, 90° 회전 초 (car_params.json 추정값)
-const MODE_C = { R: 'var(--R)', W: 'var(--W)', H: 'var(--H)', L: 'var(--L)' };
+const MODE_C = { R: 'var(--R)', W: 'var(--W)', H: 'var(--H)', L: 'var(--L)', C: 'var(--C)' };
 const FIELDS = {
   R: [ ['ruleBack', '물러나는 시간', 'ms', 50], ['ruleTurn', '비켜 도는 시간', 'ms', 50], ['ruleFwd', '앞으로 가는 시간', 'ms', 50] ],
   W: [ ['wormThr', '발화 문턱', '', 1, '작을수록 뉴런이 잘 켜져서 더 예민하게 반응 (원본 30)'],
@@ -181,7 +181,7 @@ const cm = ms => Math.round(SPEED * ms / 1000);
 const deg = ms => Math.round(90 * ms / 1000 / T90);
 function render() {
   document.querySelectorAll('.mode').forEach(b => b.classList.toggle('on', b.dataset.m === avoid));
-  const uses = { R: ['R'], W: ['W'], H: ['H', 'W', 'R'], L: ['W'] }[avoid];
+  const uses = { R: ['R'], W: ['W'], H: ['H', 'W', 'R'], L: ['W'], C: ['W'] }[avoid];
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('dim', !uses.includes(p.dataset.m)));
   for (const k of Object.keys(st.limits)) { const n = $('n-' + k); if (n) n.classList.toggle('changed', form[k] !== st.cfg[k]); }
   $('seq-R').innerHTML = [`후진 ${form.ruleBack}ms ≈ ${cm(form.ruleBack)}cm`, `회전 ${form.ruleTurn}ms ≈ ${deg(form.ruleTurn)}°`, `전진 ${form.ruleFwd}ms ≈ ${cm(form.ruleFwd)}cm`, '방향 복귀']

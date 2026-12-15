@@ -350,7 +350,7 @@ async function play(d) {
   // 2 코 자극
   stepOn(2); vis.stim = new Set(d.stim); vis.edgesFrom = d.stim.slice(); draw();
   const stimNames = d.stim.map(n => NET.name[n]).join(' · ');
-  $('s2d').innerHTML = d.mode === 'L'
+  $('s2d').innerHTML = (d.mode === 'L' || d.mode === 'C')
     ? `장애물이 가까운 쪽 코 뉴런 <b>${d.stim.length}개</b> 자극: ${stimNames}`
     : `코 감각뉴런 <b>${d.stim.length}개</b>를 같은 세기로 자극 (거리와 상관없음)<br>${stimNames}` + (d.src === 'sim' ? `<br>지금까지 누적 자극 <b>${stimCount}회</b>` : '');
   await sleep(1000 * sp);
@@ -369,8 +369,8 @@ async function play(d) {
   draw(); await sleep(600 * sp);
   // 4 근육 합
   stepOn(4); vis.muscle = true; vis.musVals = d.valuesBefore || null; draw(); bars(d.L, d.R);
-  $('s4d').innerHTML = d.mode === 'L'
-    ? '학습 모드는 근육 합 대신, 발화한 뉴런 패턴에 배운 출력 연결을 곱해 동작 선택'
+  $('s4d').innerHTML = (d.mode === 'L' || d.mode === 'C')
+    ? (d.mode === 'C' ? '오류 수정' : '학습') + ' 모드는 근육 합 대신, 발화한 뉴런 패턴에 배운 출력 연결을 곱해 동작 선택'
     : `왼쪽 근육 합 <b>${d.L}</b>, 오른쪽 근육 합 <b>${d.R}</b>`;
   await sleep(800 * sp);
   // 5 판단
@@ -385,7 +385,7 @@ function addHist(d) {
   decisionNo++;
   hist.unshift({ no: decisionNo, ...d, when: d.when || Date.now() });
   if (hist.length > 40) hist.pop();
-  const MODE = { W: '커넥톰', H: '병합', L: '학습' };
+  const MODE = { W: '커넥톰', H: '병합', L: '학습', C: '오류 수정' };
   $('hist').innerHTML = hist.map((h, i) => `<tr class="${i === 0 ? 'cur' : ''}">
     <td>${h.no}</td><td><span class="src ${h.src}">${h.src === 'car' ? '실제 차' : '시뮬'}</span></td>
     <td>${new Date(h.when).toLocaleTimeString('ko-KR', { hour12: false })}</td><td>${MODE[h.mode] || h.mode}</td>
@@ -420,10 +420,11 @@ const dist = () => { $('fV').textContent = $('fd').value + 'cm'; $('lrV').textCo
 // ---------- 실제 차 ----------
 function fromCar(t) {
   const acts = String(t.a || '').split(',').filter(Boolean);
-  const stim = t.m === 'L' ? NET.nose.filter(n => (t.ids || []).includes(n)) : NET.nose.slice();
-  const fired = (t.ids || []).filter(n => n >= 0 && n < N && !(t.m === 'L' && NET.nose.includes(n)));
+  const lc = t.m === 'L' || t.m === 'C', TOUCH = [23, 24, 71];   // C: 갇히면 앞쪽 촉각 뉴런(ALML·ALMR·AVM)도 자극
+  const stim = lc ? NET.nose.concat(t.m === 'C' ? TOUCH : []).filter(n => (t.ids || []).includes(n)) : NET.nose.slice();
+  const fired = (t.ids || []).filter(n => n >= 0 && n < N && !(lc && stim.includes(n)));
   return { src: 'car', mode: t.m, f: t.f, l: t.l, r: t.r, stim, fired, n: t.n, L: t.L || 0, R: t.R || 0, acts, th: t.th || TH,
-           why: t.m === 'L' ? `배운 출력 연결로 고른 동작: <b>${{ 'B300,L600,F400': '물러나 왼쪽', 'B300,R600,F400': '물러나 오른쪽', 'L800,F400': '제자리 왼쪽', 'R800,F400': '제자리 오른쪽' }[t.a] || t.a}</b>` : whyFromActs(t.L || 0, t.R || 0, acts),
+           why: lc ? `배운 출력 연결로 고른 동작: <b>${{ 'B300,L600,F400': '물러나 왼쪽', 'B300,R600,F400': '물러나 오른쪽', 'L800,F400': '제자리 왼쪽', 'R800,F400': '제자리 오른쪽', 'B300,L2000,F2000,F1000': '뒤돌아 탈출 왼쪽', 'B300,R2000,F2000,F1000': '뒤돌아 탈출 오른쪽' }[t.a] || t.a}</b>` : whyFromActs(t.L || 0, t.R || 0, acts),
            when: t.at };
 }
 async function pumpCar() {
@@ -443,7 +444,7 @@ document.querySelectorAll('#srcSeg button').forEach(b => b.onclick = () => {
 async function carStatus() {
   try {
     const s = await (await fetch('/brain/config')).json();
-    const MODE = { R: '기존(규칙)', W: '커넥톰', H: '병합', L: '학습' };
+    const MODE = { R: '기존(규칙)', W: '커넥톰', H: '병합', L: '학습', C: '오류 수정' };
     if (s.cfg) {
       ACT_MS = { turn: s.cfg.wormTurn ?? 800, move: s.cfg.wormMove ?? 500, hold: s.cfg.wormHold ?? 500 };
       if (!statusLoaded) { TH = s.cfg.wormThr ?? 30; $('th').value = TH; $('thV').textContent = TH; $('thPill').textContent = `문턱 ${TH}`; statusLoaded = true; }

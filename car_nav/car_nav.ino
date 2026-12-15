@@ -41,6 +41,7 @@
 #include <new>
 #include "worm_brain.h"     // 선충 커넥톰 (같은 폴더)
 #include "learn_brain.h"    // 학습 모드 (같은 폴더, learn_init.h = 시뮬레이션 학습값)
+#include "fix_brain.h"      // 오류 수정 모드 (같은 폴더, fix_init.h = 규칙 모방 학습값)
 #include "soc/soc.h"
 #include "soc/rtc_cntl_reg.h"
 
@@ -193,7 +194,8 @@ int selRoom = 0;                 // 네모방 목적지 스테이션 번호 (0 =
 int selected = -1, trialNo = 0;
 char heading = 0;            // 지도 기준 'N' 'E' 'S' 'W' (도착하면 서버가 알려준 마지막 방향으로 갱신)
 String curRoute = "", tripDest = "-";
-char avoidMode = 'R';           // 장애물 대응: R 규칙 / W 커넥톰 / H 병합 / L 학습 (USB 명령 BRAIN 또는 웹 설정)
+char avoidMode = 'R';           // 장애물 대응: R 규칙 / W 커넥톰 / H 병합 / L 학습 / C 오류 수정 (USB 명령 BRAIN 또는 웹 설정)
+char unoMode() { return avoidMode == 'C' ? 'L' : avoidMode; }   // 오류 수정은 우노에서 학습 모드와 똑같이 동작 (NOSE → ACT → DONE) → 우노 코드는 그대로
 // 웹 "장애물 대응 설정"에서 바꾸는 값 (서버가 /car 응답에 실어 보냄 → 주행 중이 아닐 때 적용)
 int brainVer = 0;                                       // 지금 적용된 설정 번호 (0 = 아직 못 받음, 기본값 사용)
 int ruleBackMs = 300, ruleTurnMs = 600, ruleFwdMs = 400; // 규칙: 물러남 / 비켜 돌기 / 앞으로
@@ -336,7 +338,7 @@ void startTrip(char dir) {
   tripDest = roomMode ? String("S") + selRoom : String(DESTS[selected].key);
   String endH = jsonStr(resp, "endHeading");
   if (endH.length() && !faceStart) heading = endH[0];      // 도착하면 이 방향을 보고 있음 (출발 방향 보기가 켜져 있으면 처음 방향 그대로)
-  sendToUno(String("MODE ") + avoidMode);                    // 장애물 대응 방식 (BRAIN 명령 또는 웹 설정)
+  sendToUno(String("MODE ") + unoMode());                    // 장애물 대응 방식 (BRAIN 명령 또는 웹 설정)
   delay(50);
   sendToUno(paramLine());                                    // 장애물 대응 세부 값 (우노가 껐다 켜졌어도 다시 맞춤)
   delay(50);
@@ -397,7 +399,8 @@ Learner* learner = nullptr;
 Preferences prefs;
 uint32_t savedUpdates = 0;
 String lastTrapRest = "";
-const char* modeKo(char m) { return m == 'W' ? "커넥톰" : m == 'H' ? "병합" : m == 'L' ? "학습" : "규칙"; }
+const char* modeKo(char m) { return m == 'W' ? "커넥톰" : m == 'H' ? "병합" : m == 'L' ? "학습" : m == 'C' ? "오류 수정" : "규칙"; }
+Fixer fixer;                    // 오류 수정 모드 (약 0.8KB)
 
 void saveLearn() {
   if (!learner) return;
@@ -428,7 +431,7 @@ bool brainReady() {
 void setAvoid(char m) {
   avoidMode = m;
   if (m != 'R' && !brainReady()) avoidMode = 'R';
-  sendToUno(String("MODE ") + avoidMode);
+  sendToUno(String("MODE ") + unoMode());
   Serial.printf("[장애물 대응] %s 모드\n", modeKo(avoidMode));
 }
 // 웹 설정 적용: 서버 /car 응답의 "brain":{...}
@@ -458,7 +461,7 @@ void applyBrain(const String& resp) {
   Serial.printf("[웹 설정] 도착 후 출발 방향 보기 %s\n", faceStart ? "켜짐" : "꺼짐");
   sendToUno(paramLine()); delay(30);
   String m = jsonStr(resp, "avoid");
-  if (m.length() && strchr("RWHL", m[0])) setAvoid(m[0]);
+  if (m.length() && strchr("RWHLC", m[0])) setAvoid(m[0]);
   int lr = brainNum(resp, "learnOn", -1, 0, 1);              // 학습 모드: 현실 학습 켜기(1)·끄기(0)
   if (lr >= 0 && learner) learner->train = lr == 1;
   if (lr >= 0 && avoidMode == 'L') Serial.printf("[학습] 현실 학습 %s\n", lr ? "켜짐" : "꺼짐 (출력 연결 고정)");
@@ -481,6 +484,16 @@ void handleNose(const String& m) {
   lastNoseAt = millis();
   uint32_t a0 = worm->adds + learner->adds, c0 = worm->cmps + learner->cmps;
   unsigned long t0 = micros();
+  if (avoidMode == 'C') {
+    int a = fixer.decide(*worm, l, r, millis());
+    unsigned long us = micros() - t0;
+    Serial2.print("ACT "); Serial2.println(FIX_ACT[a]);
+    addTrace('C', f, l, r, fixer.nIdx, 0, 0, FIX_ACT[a]);
+    Serial.printf("[오류 수정] %s → 자극 %c%s, 활성 뉴런 %d → %s (규칙이라면 %s)%s | %luus\n", m.c_str(), fixer.side,
+                  fixer.stuck ? "+촉각" : "", (int)fixer.nIdx, FIX_ACT_KO[a], FIX_ACT_KO[fixer.ruleA],
+                  fixer.stuck ? " [반복 갇힘]" : "", us);
+    return;
+  }
   if (avoidMode == 'L') {
     char side = (l < r - 10) ? 'L' : (r < l - 10) ? 'R' : 'B';     // 장애물이 가까운 쪽 코 뉴런 자극
     int a = learner->decide(*worm, side);
@@ -503,6 +516,7 @@ void handleNose(const String& m) {
 }
 // 학습 모드: 동작 뒤 앞거리 → 보상
 void handleDone(const String& m) {
+  if (avoidMode == 'C') { fixer.done(millis()); return; }   // 오류 수정: 보상 학습 없이 갇힘 판단용 시각만 기록
   if (!learner) return;
   int f = atoi(m.c_str() + 5);
   float rw = f < TOUCH_CM_ ? -1.0f : (f >= trigCm ? 1.0f : 0.0f);
@@ -512,6 +526,8 @@ void handleDone(const String& m) {
 
 void handleResult(String m) {
   String rest = m.substring(7); rest.replace(' ', ',');
+  int k1 = rest.indexOf(',');                                       // 우노는 오류 수정 모드도 'L'로 알림 → 'C'로 바로잡음
+  if (avoidMode == 'C' && k1 > 0 && rest.substring(k1 + 1, k1 + 3) == "L,") rest = rest.substring(0, k1 + 1) + "C" + rest.substring(k1 + 2);
   String route = curRoute; route.replace(',', ' ');
   if (learner && learner->updates != savedUpdates) saveLearn();     // 학습한 내용은 주행이 끝날 때 저장
   if (tripDest == "TRAP") {                                          // ㄷ자 실험: 탈출 여부는 사람이 판정
@@ -543,7 +559,7 @@ void handleUno(String m) {
 //  GO 7 N      : 네모방이면 S7로, 신공학관이면 키 '7' 목적지로 (차가 위(N)를 본 상태에서 출발)
 //  ROOM / MAP  : 네모방 모드 / 신공학관 모드
 //  STOP        : 멈춤
-//  BRAIN R|W|H|L : 장애물 대응 방식 (규칙 / 커넥톰 / 병합 / 학습)
+//  BRAIN R|W|H|L|C : 장애물 대응 방식 (규칙 / 커넥톰 / 병합 / 학습 / 오류 수정)
 //  LEARN ON|OFF  : 현실 학습 켜기·끄기 (끄면 출력 연결 고정 = 시뮬레이션 그대로 시험)
 //  LEARN SIM     : 시뮬레이션 학습값으로 되돌림   LEARN SAVE : 지금 저장
 //  TRAP [cm]     : ㄷ자 실험 1회 (막힌 쪽을 보고 놓은 뒤 입력, 기본 120cm 직진 시도)
@@ -564,7 +580,7 @@ void handleUsb(String m) {
     if (roomMode) { int n = a.toInt(); if (n >= 1 && n <= ROOM_MAX) { selRoom = n; startTrip(d); } }
     else { int i = findDest(a.charAt(0)); if (i >= 0) { selected = i; startTrip(d); } }
   } else if (m == "STOP") handleKey('*');
-  else if (m.startsWith("BRAIN ") && m.length() >= 7 && strchr("RWHL", m.charAt(6))) setAvoid(m.charAt(6));
+  else if (m.startsWith("BRAIN ") && m.length() >= 7 && strchr("RWHLC", m.charAt(6))) setAvoid(m.charAt(6));
   else if (m.startsWith("LEARN ")) {
     if (!brainReady()) return;
     String c = m.substring(6);
@@ -575,8 +591,8 @@ void handleUsb(String m) {
   } else if (m == "TRAP OK" || m == "TRAP FAIL") {
     if (!lastTrapRest.length()) { Serial.println("[ㄷ자] 판정할 시행이 없어요"); return; }
     int c1 = lastTrapRest.indexOf(','), c2 = lastTrapRest.indexOf(',', c1 + 1);
-    String mode = lastTrapRest.substring(0, c1), tail = c2 > 0 ? lastTrapRest.substring(c2) : String("");
-    String csv = String(trialNo) + ",TRAP,ㄷ자," + mode + "," + (m == "TRAP OK" ? "ARRIVED" : "LOST") + tail;
+    String mode = c2 > 0 ? lastTrapRest.substring(c1 + 1, c2) : lastTrapRest.substring(c1 + 1), tail = c2 > 0 ? lastTrapRest.substring(c2) : String("");
+    String csv = String(trialNo) + ",TRAP,ㄷ자," + (m == "TRAP OK" ? "ARRIVED" : "LOST") + "," + mode + tail;
     Serial.println("CSV," + csv);
     httpPost("/carlog", String("{\"line\":\"") + csv + "\"}", nullptr, 6000);
     lastTrapRest = "";
@@ -585,7 +601,7 @@ void handleUsb(String m) {
     int cm = m.length() > 5 ? m.substring(5).toInt() : 120; if (cm < 30) cm = 120;
     trialNo++; tripDest = "TRAP"; curRoute = String("G") + cm; state = ST_DRIVING; lastTrapRest = "";
     Serial.printf("[ㄷ자] 시행 %d 시작: %s 모드, G%d (막힌 쪽으로 직진 시도)\n", trialNo, modeKo(avoidMode), cm);
-    sendToUno(String("MODE ") + avoidMode); delay(50);
+    sendToUno(String("MODE ") + unoMode()); delay(50);
     sendToUno("ROUTE " + curRoute);
   }
 }
@@ -632,7 +648,7 @@ void setup() {
   if (!CAR_SCAN) Serial.println("스테이션 신호 듣기 끔: 차 위치를 알 수 없어 경로 요청이 실패함 (CAR_BEACON도 켜야 함)");
   delay(500);
   showMode();
-  sendToUno(String("MODE ") + avoidMode);
+  sendToUno(String("MODE ") + unoMode());
   delay(50); sendToUno(paramLine());
   showIdle();
   Serial.println("[부팅 5] 준비 끝, 스캔 시작");
