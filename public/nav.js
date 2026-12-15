@@ -1,13 +1,13 @@
 // 화면 선택 막대: 모든 페이지 맨 위에 붙음 (<script src="/nav.js"></script>)
-//  실험 공간(내 폰 위치, 자동차 부르기) · 신공학관 길찾기 · 장애물 대응 | 개선 방안(커넥톰 비교, 커넥톰 판단, 주행 기록)
+//  실험 공간(핸드폰, 자동차) · 신공학관 길찾기 · 장애물 대응 | 개선 방안(커넥톰 비교, 커넥톰 판단, 주행 기록)
 //  밝은 화면(토스 스타일)과 Pretendard 글꼴도 여기서 모든 페이지에 적용
 (function () {
-  // 메뉴: 실험 공간(내 폰 위치·자동차 부르기) · 신공학관 길찾기 · 장애물 대응 | 개선 방안(커넥톰 비교·커넥톰 판단·주행 기록)
+  // 메뉴: 실험 공간(핸드폰·자동차) · 신공학관 길찾기 · 장애물 대응 | 개선 방안(커넥톰 비교·커넥톰 판단·주행 기록)
   //  묶음 메뉴는 누르면 첫 화면으로 가고, 그 안에서는 위쪽 하위 탭으로 옮겨 다님
   const MENU = [
     { label: '실험 공간', items: [
-      { href: '/phone.html', match: ['/', '/phone.html', '/room.html'], label: '내 폰 위치' },
-      { href: '/car.html',   match: ['/car.html'],                      label: '자동차 부르기' } ] },
+      { href: '/phone.html', match: ['/', '/phone.html', '/room.html'], label: '핸드폰' },
+      { href: '/car.html',   match: ['/car.html'],                      label: '자동차' } ] },
     { href: '/index.html', match: ['/index.html'], label: '신공학관 길찾기' },
     { href: '/avoid.html', match: ['/avoid.html'], label: '장애물 대응' },
     { sep: true },
