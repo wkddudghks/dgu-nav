@@ -22,13 +22,16 @@
   canvas { display:block; width:100%; height:auto; min-width:700px; }
   aside { background:var(--panel); border-left:1px solid var(--line); padding:14px; font-size:13px; }
   aside h2 { font-size:13px; color:var(--muted); margin:14px 0 6px; font-weight:600; }
-  aside h2:first-child { margin-top:0; }
+  aside h2:first-child, .howto + h2 { margin-top:0; }
   #where { font-size:18px; font-weight:700; }
   #steps { margin:0; padding-left:18px; line-height:1.7; }
   #steps li.floorchange { color:var(--cyan); font-weight:600; }
   #rssi { font-family:ui-monospace, monospace; font-size:12px; line-height:1.6; color:var(--muted); }
   #rssi b { color:var(--cyan); }
   #demoHint { color:var(--accent); font-size:12px; margin-top:6px; display:none; }
+  .howto { background:#f2f4f6; border-radius:14px; padding:12px 14px; margin-bottom:16px; }
+  .howto b { display:block; font-size:14px; color:var(--text); margin-bottom:6px; }
+  .howto ol { margin:0; padding-left:18px; line-height:1.7; color:#4e5968; font-size:13px; }
   @media (max-width: 800px) { main { grid-template-columns: 1fr; } aside { border-left:0; border-top:1px solid var(--line); } }
 </style>
 <style>
@@ -49,6 +52,14 @@
 <main>
   <div id="wrap"><canvas id="map" width="1620" height="700"></canvas></div>
   <aside>
+    <div class="howto"><b>사용 방법</b>
+      <ol>
+        <li>비콘 앱을 켠 핸드폰 들고 이동</li>
+        <li>위쪽에서 층(5F, 6F)과 목적지 선택</li>
+        <li>지도에 최단 경로, 아래에 가는 길 표시</li>
+        <li>체험 모드: 지도에서 복도를 눌러 위치 지정</li>
+      </ol>
+    </div>
     <h2>지금 있는 곳</h2>
     <div id="where">위치 찾는 중</div>
     <div id="demoHint">지도에서 복도를 누르면 그 위치 기준으로 안내</div>
