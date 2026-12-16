@@ -534,10 +534,15 @@ function sendDir(deg, calibrate) {
   return fetch('/phone/heading', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deg, calibrate: !!calibrate }) })
     .then(r => r.json()).then(s => { dirRemote = s; render(); }).catch(() => {});
 }
+let dirAbsSeen = false, dirEvents = 0;
 function onOrient(e) {
+  dirEvents++;
   let deg = null;
-  if (typeof e.webkitCompassHeading === 'number') deg = e.webkitCompassHeading;          // 아이폰
-  else if (e.absolute && typeof e.alpha === 'number') deg = 360 - e.alpha;                // 안드로이드
+  if (typeof e.webkitCompassHeading === 'number') { deg = e.webkitCompassHeading; dirAbsSeen = true; }   // 아이폰
+  else if (typeof e.alpha === 'number') {
+    if (e.absolute || e.type === 'deviceorientationabsolute') { deg = 360 - e.alpha; dirAbsSeen = true; } // 안드로이드 나침반
+    else if (!dirAbsSeen) deg = 360 - e.alpha;   // 나침반 값이 없으면 상대 방향 사용 → '지도 위쪽 맞추기'로 기준을 맞추면 됨
+  }
   if (deg == null) return;
   deg = (deg + (screen.orientation?.angle || 0)) % 360;
   dirLocal = deg; render();
@@ -553,10 +558,15 @@ $('dirOn').onclick = async () => {
     }
   } catch (e) { $('dirMsg').textContent = '방향 센서 권한 요청 실패'; return; }
   if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', onOrient);
-  else window.addEventListener('deviceorientation', onOrient);
+  window.addEventListener('deviceorientation', onOrient);   // 둘 다 듣고, 나침반 값이 있으면 그쪽 우선
   $('dirOn').hidden = true; $('dirCal').hidden = false;
   $('dirMsg').textContent = '핸드폰 윗부분을 지도 위쪽 방향으로 향한 뒤 "지도 위쪽 맞추기" 누르기';
-  setTimeout(() => { if (dirLocal == null) $('dirMsg').textContent = '방향 센서 값 없음 (나침반이 있는 핸드폰에서 사용)'; }, 3000);
+  setTimeout(() => {
+    if (dirLocal != null) { if (!dirAbsSeen) $('dirMsg').textContent = '나침반 없이 상대 방향 사용 중. 핸드폰 윗부분을 지도 위쪽으로 향하고 "지도 위쪽 맞추기" 누르기'; return; }
+    $('dirMsg').textContent = dirEvents
+      ? '방향 센서 값 없음. 크롬 주소창 왼쪽 아이콘 → 사이트 설정 → 동작 센서 허용 후 새로고침'
+      : '방향 센서 신호 없음. 크롬(안드로이드)·사파리(아이폰)로 열고, 동작 센서 권한 허용 후 새로고침';
+  }, 3000);
 };
 $('dirCal').onclick = () => {
   if (dirLocal == null) { $('dirMsg').textContent = '방향 센서 값 없음'; return; }
